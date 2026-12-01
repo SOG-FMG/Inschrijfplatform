@@ -7,6 +7,7 @@ import { annulatieGegevens, annuleerViaToken, bevestigingOpnieuw, DubbeleInschri
 import { checkinUrl, leesVersie } from '../../kern/checkin';
 import { basisUrl, qrMailsTeVersturen, stuurEnLog, verstuurQrMails, verwittigNaWijzigingDoorSchool } from './checkin';
 import { verstuurHerinneringen } from './herinneringen';
+import { BEVESTIGINGEN_PER_KEER, bevestigingenOverzicht, stuurBevestigingenOpnieuw } from './bevestigingen';
 import { AANWEZIGHEID_ROUTES } from './routes-aanwezigheid';
 import { INSCHRIJVINGEN_BRON, SESSIEGEVERS_BRON, UITNODIGINGEN_BRON } from './contactbronnen';
 import { qrPng } from '../../kern/qr';
@@ -408,6 +409,24 @@ export default defineModule({
       pad: '/evenementen/:id:uuid/qrcode-mails',
       toegang: 'beheer',
       handler: ({ env, gebruiker, params, ip }) => verstuurQrMails(env, gebruiker, params.id, basisUrl(env), ip),
+    },
+    // Bevestiging opnieuw sturen aan gekozen inschrijvingen (per aanvraag BEVESTIGINGEN_PER_KEER)
+    {
+      methode: 'GET',
+      pad: '/evenementen/:id:uuid/bevestigingen',
+      toegang: 'beheer',
+      handler: ({ env, gebruiker, params }) => bevestigingenOverzicht(env, gebruiker, params.id),
+    },
+    {
+      methode: 'POST',
+      pad: '/evenementen/:id:uuid/bevestigingen',
+      toegang: 'beheer',
+      async handler(ctx) {
+        const body = await ctx.leesJson(8 * 1024);
+        const gekozen = ids(body?.ids);
+        if (!gekozen || gekozen.length > BEVESTIGINGEN_PER_KEER) throw new ValidatieFout({ ids: `Kies 1 tot ${BEVESTIGINGEN_PER_KEER} inschrijvingen per keer.` });
+        return stuurBevestigingenOpnieuw(ctx.env, ctx.gebruiker, ctx.params.id, gekozen, ctx.ip);
+      },
     },
   ],
 

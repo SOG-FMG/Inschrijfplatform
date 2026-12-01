@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { beheerApi, instellingenApi, type Profiel } from '../services/beheerApi';
+import { beheerApi, type EvenementKort, instellingenApi, type Profiel } from '../services/beheerApi';
+import { Bevestigingen } from './Bevestigingen';
 import { isModuleActief, useInstallatie } from '../services/installatie';
 import { etiketUrl } from './Etiketten';
 import { rapportUrl } from './Rapporten';
@@ -11,6 +12,9 @@ export function Evenementen({ profiel, naVerandering }: { profiel: Profiel; naVe
   const [zoek, setZoek] = useState('');
   const [status, setStatus] = useState('actief');
   const [nieuw, setNieuw] = useState(false);
+  const [bevestigen, setBevestigen] = useState<EvenementKort | null>(null);
+  // Mails versturen vraagt schrijfrechten op het evenement; het onthaal heeft die niet (de API controleert dat ook).
+  const magMailen = profiel.rol !== 'onthaal';
 
   const lijst = useMemo(() => {
     const z = zoek.trim().toLowerCase();
@@ -80,7 +84,12 @@ export function Evenementen({ profiel, naVerandering }: { profiel: Profiel; naVe
                   <td className="getal">{e.wachtlijst || '—'}</td>
                   <td>
                     {e.mailMislukt > 0 ? (
-                      <span className="d-nee" title="Zie het stappenplan: controleer de flow in Power Automate">{e.mailMislukt} mislukt</span>
+                      <>
+                        <span className="d-nee" title="Zie het stappenplan: controleer de flow in Power Automate">{e.mailMislukt} mislukt</span>
+                        {magMailen && (
+                          <div><button type="button" className="d-link" onClick={() => setBevestigen(e)}>Opnieuw sturen…</button></div>
+                        )}
+                      </>
                     ) : (
                       <span className="d-klein">—</span>
                     )}
@@ -92,6 +101,7 @@ export function Evenementen({ profiel, naVerandering }: { profiel: Profiel; naVe
                     {isModuleActief(installatie, 'rapporten') && <Link href={rapportUrl(e.id)}>Rapporten</Link>}
                     {isModuleActief(installatie, 'etiketten') && <Link href={etiketUrl(e.id)}>Etiketten</Link>}
                     <a href={beheerApi.csvUrl(e.id)} download>Deelnemers (Excel)</a>
+                    {magMailen && <button type="button" className="d-link" onClick={() => setBevestigen(e)}>Bevestiging opnieuw</button>}
                     <a href={`/${e.slug}`} target="_blank" rel="noreferrer">Formulier ↗</a>
                   </td>
                 </tr>
@@ -102,6 +112,16 @@ export function Evenementen({ profiel, naVerandering }: { profiel: Profiel; naVe
       )}
 
       {nieuw && <NieuwEvenement onSluit={() => setNieuw(false)} naKlaar={naVerandering} />}
+      {bevestigen && (
+        <Bevestigingen
+          evenementId={bevestigen.id}
+          titel={bevestigen.titel}
+          onSluit={() => {
+            setBevestigen(null);
+            naVerandering(); // het aantal mislukte mails bijwerken
+          }}
+        />
+      )}
     </>
   );
 }

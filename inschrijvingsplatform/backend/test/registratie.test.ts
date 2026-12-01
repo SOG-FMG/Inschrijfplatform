@@ -1175,6 +1175,57 @@ describe('e-mail via de Power Automate-webhook', () => {
     expect(aanroepen).toHaveLength(0);
   });
 
+  test('bevestiging opnieuw sturen: gekozen inschrijvingen, uitslag per persoon, nieuwe link pas na verzenden', async () => {
+    const pad = `/api/beheer/evenementen/${ev.evenementId}/bevestigingen`;
+    const evId = ev.evenementId;
+    const mislukteMails = async () => (await api('GET', '/api/beheer/ik')).data.evenementen.find((e: any) => e.id === evId).mailMislukt;
+    const voor = await mislukteMails();
+
+    // De webhook werkt niet tijdens het inschrijven: de bevestiging mislukt.
+    antwoord = () => new Response(null, { status: 500 });
+    const r = await registreer(deelnemer({ voornaam: 'Opnieuw' }), [vm1.id], []);
+    await wacht();
+    const oud = token(r);
+    expect(await mislukteMails()).toBe(voor + 1);
+    const rij = () => api('GET', pad).then((x) => x.data.deelnemers.find((d: any) => d.referentie === r.data.referentie));
+    const eerst = await rij();
+    expect(eerst).toMatchObject({ voornaam: 'Opnieuw', stand: 'mislukt', email: expect.stringMatching(/@example\.org$/) });
+
+    // Nog altijd stuk: per persoon "mislukt", en de link van op het scherm blijft werken.
+    aanroepen = [];
+    let res = await api('POST', pad, { ids: [eerst.id] });
+    expect(res.data.uitslagen).toEqual([{ id: eerst.id, ok: false, melding: expect.stringContaining('Mislukt') }]);
+    expect((await api('GET', `/api/registraties/${oud}`)).status).toBe(200);
+
+    // Webhook hersteld: verzonden met een nieuwe link; de oude vervalt. Een onbekende inschrijving krijgt haar eigen uitslag.
+    antwoord = () => new Response(null, { status: 202 });
+    aanroepen = [];
+    res = await api('POST', pad, { ids: [eerst.id, '00000000-0000-0000-0000-000000000000'] });
+    expect(res.status).toBe(200);
+    expect(res.data.uitslagen).toEqual([
+      { id: eerst.id, ok: true, melding: 'Verzonden.' },
+      { id: '00000000-0000-0000-0000-000000000000', ok: false, melding: 'Niet gevonden of niet meer actief.' },
+    ]);
+    expect(aanroepen).toHaveLength(1);
+    expect(aanroepen[0].body.type).toBe('bevestiging');
+    const nieuw = /\/beheer\/([A-Za-z0-9_-]+)/.exec(aanroepen[0].body.html)![1];
+    expect(nieuw).not.toBe(oud);
+    expect((await api('GET', `/api/registraties/${oud}`)).status).toBe(404);
+    expect((await api('GET', `/api/registraties/${nieuw}`)).status).toBe(200);
+    expect(aanroepen[0].body.html).toContain('/checkin/');
+
+    // Opgelost: de stand wordt "verzonden" en het telt niet meer mee als mislukt.
+    expect((await rij()).stand).toBe('verzonden');
+    expect(await mislukteMails()).toBe(voor);
+    expect(await een(`select nieuwe_waarde from audit_log where actie = 'BEVESTIGINGEN_OPNIEUW' order by rowid desc limit 1`))
+      .toEqual({ nieuwe_waarde: JSON.stringify({ gevraagd: 2, verstuurd: 1, mislukt: 1 }) });
+
+    // Te veel ineens of niets gekozen: geweigerd.
+    const teVeel = Array.from({ length: 26 }, (_, i) => `00000000-0000-0000-0000-${String(i).padStart(12, '0')}`);
+    expect((await api('POST', pad, { ids: teVeel })).status).toBe(400);
+    expect((await api('POST', pad, { ids: [] })).status).toBe(400);
+  });
+
   test('bovenaan het logo van het evenement of de banner, volgens het vinkje Huisstijl (geen WebP)', async () => {
     const id = ev.evenementId;
     await sql(`update mailopmaak set kop_banner = null`);

@@ -245,8 +245,12 @@ async function profiel(env: Env, g: Gebruiker): Promise<Response> {
       `select e.evenement_id as id, e.titel, e.slug, e.start_datum as start, e.eind_datum as eind, e.status,
               e.inschrijving_tot as inschrijvingTot, e.bewaartermijn_dagen as bewaartermijn,
               (e.privacy_tekst is not null and trim(e.privacy_tekst) <> '') as heeftPrivacytekst,
-              (select count(*) from mail_berichten mb join deelnemers d2 on d2.deelnemer_id = mb.deelnemer_id
-                 where d2.evenement_id = e.evenement_id and mb.status = 'mislukt') as mailMislukt,
+              -- Actieve inschrijvingen waarvan de laatste mail mislukte (een latere geslaagde mail telt als opgelost).
+              (select count(*) from deelnemers d2
+                 where d2.evenement_id = e.evenement_id and d2.status = 'actief' and d2.geanonimiseerd_op is null
+                   and exists (select 1 from mail_berichten mb where mb.deelnemer_id = d2.deelnemer_id and mb.status = 'mislukt'
+                                 and not exists (select 1 from mail_berichten m3 where m3.deelnemer_id = d2.deelnemer_id
+                                                   and m3.status = 'verzonden' and m3.created_at > mb.created_at))) as mailMislukt,
               (select count(*) from deelnemers d where d.evenement_id = e.evenement_id and d.status = 'actief') as deelnemers,
               (select count(distinct i.deelnemer_id) from inschrijvingen i where i.evenement_id = e.evenement_id and i.status = 'wachtlijst') as wachtlijst
        from evenementen e

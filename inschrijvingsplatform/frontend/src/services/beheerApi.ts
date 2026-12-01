@@ -260,7 +260,24 @@ export const beheerApi = {
   verwijderBanner: (plaats: 'kop' | 'voet') => call<{ ok: true }>(`/api/beheer/mailsjablonen/opmaak/${plaats}`, { method: 'DELETE' }),
 
   csvUrl: (evenementId: string) => `${BASIS}/api/beheer/evenementen/${evenementId}/deelnemers.csv`,
+
+  // bevestiging opnieuw sturen
+  bevestigingen: (evenementId: string) => call<{ deelnemers: BevestigingRij[]; perKeer: number }>(`/api/beheer/evenementen/${evenementId}/bevestigingen`),
+  stuurBevestigingen: (evenementId: string, ids: string[]) =>
+    post<{ uitslagen: { id: string; ok: boolean; melding: string }[] }>(`/api/beheer/evenementen/${evenementId}/bevestigingen`, { ids }),
 };
+
+export interface BevestigingRij {
+  id: string;
+  referentie: string;
+  voornaam: string;
+  naam: string;
+  email: string;
+  ingeschrevenOp: string;
+  /** De laatste mail aan deze inschrijving: verzonden, mislukt, of geen mail geregistreerd. */
+  stand: 'verzonden' | 'mislukt' | 'onbekend';
+  laatsteMailOp: string | null;
+}
 
 export type InstellingSoort = 'evenement' | 'doelgroep' | 'dag' | 'dagdeel' | 'tijdsblok' | 'sessie' | 'locatie';
 

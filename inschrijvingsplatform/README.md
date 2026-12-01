@@ -185,7 +185,7 @@ Een push naar `main` deployt FMG automatisch (Workers Builds), maar voert geen m
 
 **Migraties van modules.** Een module zet haar SQL in `backend/src/modules/<id>/migraties/`. `npm run migraties` kopieert nieuwe bestanden in volgorde naar `migrations/`; `npm test` stopt als je dat vergat.
 
-De eerste livegang staat stap voor stap in [Stappenplan_Livegang.md](Stappenplan_Livegang.md): welke map aan welke Worker gekoppeld wordt, en welke instelling waar staat. De back-up staat in [Todo_SetupBackupSystem.md](Todo_SetupBackupSystem.md).
+De eerste livegang staat stap voor stap in [Stappenplan_Livegang.md](Stappenplan_Livegang.md): welke map aan welke Worker gekoppeld wordt, en welke instelling waar staat. De back-up staat in [Todo_SetupBackupSystem.md](Todo_SetupBackupSystem.md). Aanmelden bij wrangler en de mail-webhook instellen of wijzigen: [Webhook.md](Webhook.md).
 
 **Installatieprofiel en domeinbeperking.** Elke installatie (organisatie) heeft in `backend/wrangler.toml` onder `[vars]`:
 
