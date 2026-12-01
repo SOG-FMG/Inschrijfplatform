@@ -34,6 +34,8 @@ ${rijen
 export const SJABLONEN: SjabloonDefinitie[] = [
   {
     sleutel: 'klaslijst',
+    groep: 'team',
+    volgorde: 120,
     reden: 'je als leerkracht een lesje geeft op {{evenement}} en {{afzender}} je de klaslijst stuurde',
     naam: 'Klaslijst voor een leerkracht',
     omschrijving: 'Rapporten → Klaslijsten → Mailen: elke leerkracht krijgt één mail met al zijn lesjes.',

@@ -46,14 +46,18 @@ export function Mailteksten() {
           <nav className="d-kaart mt-lijst" aria-label="Mails">
             <button type="button" className={`mt-keuze${gekozen === OPMAAK ? ' actief' : ''}`} aria-current={gekozen === OPMAAK} onClick={() => kies(OPMAAK)}>
               <strong>Opmaak van alle mails</strong>
-              <span className="d-klein">Banners bovenaan en onderaan, voettekst</span>
+              <span className="d-klein">Afzender, banners, voettekst</span>
             </button>
-            {lijst.map((s) => (
-              <button key={s.sleutel} type="button" className={`mt-keuze${s.sleutel === gekozen ? ' actief' : ''}`} aria-current={s.sleutel === gekozen}
-                onClick={() => kies(s.sleutel)}>
-                <strong>{s.naam}</strong>
-                <span className="d-klein">{s.aangepast ? 'Aangepast' : 'Standaardtekst'} · {s.module}</span>
-              </button>
+            {/* De lijst komt in de volgorde van het verloop; een kop telkens als de groep wisselt. */}
+            {lijst.map((s, i) => (
+              <Fragment key={s.sleutel}>
+                {s.groep !== lijst[i - 1]?.groep && <h3 className="mt-groep">{s.groepNaam}</h3>}
+                <button type="button" className={`mt-keuze${s.sleutel === gekozen ? ' actief' : ''}`} aria-current={s.sleutel === gekozen}
+                  onClick={() => kies(s.sleutel)}>
+                  <strong>{s.naam}</strong>
+                  <span className="d-klein">{s.aangepast ? 'Aangepast' : 'Standaardtekst'} · {s.module}</span>
+                </button>
+              </Fragment>
             ))}
           </nav>
           {gekozen === OPMAAK && <Opmaak />}
@@ -268,11 +272,14 @@ function Editor({ sjabloon, naVerandering }: { sjabloon: Mailsjabloon; naVerande
 function Opmaak() {
   const [o, setO] = useState<Mailopmaak | null>(null);
   const [voettekst, setVoettekst] = useState('');
+  const [naam, setNaam] = useState('');
+  const [adres, setAdres] = useState('');
+  const [privacy, setPrivacy] = useState('');
   const [melding, setMelding] = useState<{ soort: 'ok' | 'fout'; tekst: string } | null>(null);
   const [bezig, setBezig] = useState(false);
 
   const laad = useCallback(() => {
-    beheerApi.mailopmaak().then((x) => { setO(x); setVoettekst(x.voettekst); }).catch((e) => setMelding({ soort: 'fout', tekst: foutTekst(e) }));
+    beheerApi.mailopmaak().then((x) => { setO(x); setVoettekst(x.voettekst); setNaam(x.afzenderNaam); setAdres(x.afzenderAdres); setPrivacy(x.privacyUrl); }).catch((e) => setMelding({ soort: 'fout', tekst: foutTekst(e) }));
   }, []);
   useEffect(laad, [laad]);
 
@@ -330,6 +337,35 @@ function Opmaak() {
       <p className="d-klein">Geldt voor elke mail van het platform. Bekijk het resultaat in het voorbeeld van een mailtekst, of stuur er een testmail mee.</p>
       {melding && <Melding soort={melding.soort}>{melding.tekst}</Melding>}
 
+      <h3>Afzender</h3>
+      <div className="d-veld">
+        <label htmlFor="mt-afzender-naam">Naam</label>
+        <input id="mt-afzender-naam" value={naam} maxLength={120} placeholder={o.standaardNaam} onChange={(e) => setNaam(e.target.value)} />
+        <span className="d-veld__hulp">Leeg = "{o.standaardNaam}" (de naam van de installatie). Ook het veld {'{{organisatie}}'} in de voettekst.</span>
+      </div>
+      <div className="d-veld">
+        <label htmlFor="mt-afzender-adres">Adres</label>
+        <input id="mt-afzender-adres" value={adres} maxLength={200} placeholder="bv. Offerlaan 1, 9000 Gent" onChange={(e) => setAdres(e.target.value)} />
+        <span className="d-veld__hulp">Leeg = geen adres. Ook het veld {'{{adres}}'} in de voettekst.</span>
+      </div>
+      <div className="d-veld">
+        <label htmlFor="mt-privacy">Link naar de privacyverklaring</label>
+        <input id="mt-privacy" type="url" value={privacy} maxLength={500} placeholder="https://…/privacy" onChange={(e) => setPrivacy(e.target.value)} />
+        <span className="d-veld__hulp">Volledig adres dat begint met https://. Leeg = geen link.</span>
+      </div>
+      <p className="d-klein">
+        Onderaan elke mail: <em>"Deze mail werd verstuurd door <strong>{naam.trim() || o.standaardNaam}{adres.trim() ? `, ${adres.trim()},` : ''}</strong> via
+        het inschrijvingsplatform [adres]. Je ontvangt ze omdat [reden van deze mail].{privacy.trim() && <> Lees hoe we met je gegevens omgaan in onze <strong>privacyverklaring</strong>.</>}"</em>{' '}
+        Die regel kan je niet weghalen: zo weet elke ontvanger van wie de mail komt en waarom.
+      </p>
+      <div className="d-knoppen d-knoppen--links">
+        <button type="button" className="d-knop" disabled={bezig || (naam === o.afzenderNaam && adres === o.afzenderAdres && privacy === o.privacyUrl)}
+          onClick={() => actie(async () => { await beheerApi.bewaarAfzender(naam, adres, privacy); return 'Afzender bewaard. Nieuwe mails gebruiken deze gegevens.'; })}>
+          Afzender bewaren
+        </button>
+      </div>
+
+      <h3>Bovenaan de mail</h3>
       <div className="d-veld">
         <label className="d-keuze">
           <input type="checkbox" checked={o.logoUitHuisstijl} disabled={bezig}
@@ -357,10 +393,7 @@ function Opmaak() {
         <textarea id="mt-voettekst" value={voettekst} rows={4} className="mt-tekst" maxLength={2000} onChange={(e) => setVoettekst(e.target.value)} />
         <span className="d-veld__hulp">Velden: {o.velden.map((v) => `{{${v.naam}}}`).join(', ')} · **vet** · lege regel = nieuwe alinea</span>
       </div>
-      <p className="d-klein">
-        Daaronder staat altijd, en die regel kan je niet weghalen: <em>"Deze mail werd verstuurd door [organisatie] via het inschrijvingsplatform [adres].
-        Je ontvangt ze omdat [reden van deze mail]."</em> Zo weet elke ontvanger van wie de mail komt en waarom.
-      </p>
+      <p className="d-klein">Daaronder staat altijd de vaste regel met de afzender (zie bovenaan).</p>
       <div className="d-knoppen d-knoppen--links">
         <button type="button" className="d-knop" disabled={bezig || voettekst === o.voettekst}
           onClick={() => actie(async () => { await beheerApi.bewaarVoettekst(voettekst); return 'Voettekst bewaard.'; })}>

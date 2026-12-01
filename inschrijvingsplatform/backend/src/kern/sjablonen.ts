@@ -24,10 +24,29 @@ export interface SjabloonVeld {
   voorbeeld: Veldwaarde;
 }
 
+/**
+ * Groepen bij Mailteksten, in de volgorde van het verloop: eerst wat vóór het inschrijven komt, dan de inschrijving
+ * zelf, dan wat vlak voor de dag gebeurt, en tot slot de mails aan het team (sessiegevers, lesgevers).
+ */
+export const SJABLOON_GROEPEN = {
+  voor: 'Vóór het inschrijven',
+  inschrijving: 'Inschrijving',
+  dag: 'Vlak vóór de dag',
+  team: 'Sessiegevers en team',
+} as const;
+export type SjabloonGroep = keyof typeof SJABLOON_GROEPEN;
+
 export interface SjabloonDefinitie {
   sleutel: string;
   naam: string;
   omschrijving: string;
+  /** Onder welke kop deze mail staat bij Mailteksten. */
+  groep: SjabloonGroep;
+  /**
+   * Plaats binnen het hele verloop (over alle modules heen), oplopend. Nummers per 10, zodat een nieuwe mail
+   * ertussen kan zonder de rest te hernummeren. Zie de lijst in README.md (Een nieuwe mail toevoegen).
+   */
+  volgorde: number;
   velden: SjabloonVeld[];
   standaard: { onderwerp: string; tekst: string };
   /**
@@ -152,33 +171,62 @@ export interface Mailopmaak {
   voettekst: string | null;
   /** Bovenaan het logo van het evenement (Algemeen > Huisstijl) in plaats van de kopbanner. */
   logoUitHuisstijl: boolean;
+  /** Naam van de afzender in de mails; null = de naam van de installatie (ORGANISATIE_NAAM). */
+  afzenderNaam: string | null;
+  /** Adres van de afzender, bv. "Offerlaan 1, 9000 Gent"; null = geen adres. */
+  afzenderAdres: string | null;
+  /** Link naar de privacyverklaring (https), onderaan elke mail; null = geen link. */
+  privacyUrl: string | null;
 }
 
 /** De opmaak van deze installatie (module mailsjablonen), of leeg. Werkt ook als de tabel nog niet bestaat. */
 export async function leesOpmaak(env: Env): Promise<Mailopmaak> {
-  // Eerst met de kolom logo_uit_huisstijl; bestaat die nog niet (migratie nog niet uitgevoerd), dan met de
-  // standaardwaarde 1, zodat een mail nooit zonder banner of logo komt te staan.
-  for (const kolom of ['logo_uit_huisstijl', '1']) {
+  // Van nieuw naar oud: ontbreekt een kolom (migratie nog niet uitgevoerd), dan de volgende poging met een
+  // standaardwaarde. Zo komt een mail nooit zonder banner of logo te staan, en stuurt een push zonder migratie
+  // gewoon verder mails.
+  const pogingen = [
+    'logo_uit_huisstijl, afzender_naam, afzender_adres, privacy_url',
+    'logo_uit_huisstijl, null as afzender_naam, null as afzender_adres, null as privacy_url',
+    '1 as logo_uit_huisstijl, null as afzender_naam, null as afzender_adres, null as privacy_url',
+  ];
+  for (const kolommen of pogingen) {
     try {
-      const r = await env.DB.prepare(`select kop_banner, voet_banner, voettekst, ${kolom} as logo_uit_huisstijl from mailopmaak where id = 1`)
-        .first<{ kop_banner: string | null; voet_banner: string | null; voettekst: string | null; logo_uit_huisstijl: number | null }>();
+      const r = await env.DB.prepare(`select kop_banner, voet_banner, voettekst, ${kolommen} from mailopmaak where id = 1`)
+        .first<{ kop_banner: string | null; voet_banner: string | null; voettekst: string | null; logo_uit_huisstijl: number | null; afzender_naam: string | null; afzender_adres: string | null; privacy_url: string | null }>();
       return {
         kopBanner: r?.kop_banner ?? null,
         voetBanner: r?.voet_banner ?? null,
         voettekst: r?.voettekst ?? null,
         logoUitHuisstijl: (r?.logo_uit_huisstijl ?? 1) === 1,
+        afzenderNaam: r?.afzender_naam?.trim() || null,
+        afzenderAdres: r?.afzender_adres?.trim() || null,
+        privacyUrl: isHttpsUrl(r?.privacy_url) ? r!.privacy_url!.trim() : null,
       };
     } catch {
       // volgende poging
     }
   }
-  return { kopBanner: null, voetBanner: null, voettekst: null, logoUitHuisstijl: true };
+  return { kopBanner: null, voetBanner: null, voettekst: null, logoUitHuisstijl: true, afzenderNaam: null, afzenderAdres: null, privacyUrl: null };
+}
+
+/** Enkel een volledig https-adres mag als link in een mail (geen javascript:, geen relatieve paden). */
+export function isHttpsUrl(v: unknown): v is string {
+  if (typeof v !== 'string' || !v.trim()) return false;
+  try {
+    return new URL(v.trim()).protocol === 'https:';
+  } catch {
+    return false;
+  }
 }
 
 export const VOETTEKST_VELDEN: SjabloonVeld[] = [
-  { naam: 'organisatie', omschrijving: 'Naam van de organisatie (installatie)', voorbeeld: 'Freinetmiddenschool Gent' },
+  { naam: 'organisatie', omschrijving: 'Naam van de afzender (hierboven, of anders de naam van de installatie)', voorbeeld: 'Freinetmiddenschool Gent' },
+  { naam: 'adres', omschrijving: 'Adres van de afzender (hierboven; leeg als het niet ingevuld is)', voorbeeld: 'Offerlaan 1, 9000 Gent' },
   { naam: 'website', omschrijving: 'Adres van het platform', voorbeeld: 'inschrijven.example' },
 ];
+
+/** Naam en adres van de afzender: wat bij Opmaak ingevuld is, anders de naam van de installatie. */
+export const afzender = (opmaak: Mailopmaak, organisatie: string) => ({ naam: opmaak.afzenderNaam || organisatie, adres: opmaak.afzenderAdres });
 
 /**
  * Verpakt de inhoud van een mail: banner bovenaan (of anders het logo van het evenement), inhoud, banner onderaan, eigen voettekst en altijd de regel
@@ -194,7 +242,9 @@ export interface MailLogo {
 /** Hoogste logo in een mail (px); het formulier toont standaard 135. */
 const MAX_LOGO_HOOGTE = 120;
 
-export function verpakMail(inhoud: string, p: { opmaak: Mailopmaak; organisatie: string; basisUrl: string; reden: string | undefined; logo?: MailLogo | null }): string {
+export function verpakMail(inhoud: string, q: { opmaak: Mailopmaak; organisatie: string; basisUrl: string; reden: string | undefined; logo?: MailLogo | null }): string {
+  const { naam: organisatie, adres } = afzender(q.opmaak, q.organisatie);
+  const p = { ...q, organisatie };
   const website = p.basisUrl.replace(/^https?:\/\//, '').replace(/\/$/, '');
   const beeld = (pad: string, alt: string, breedte: number) =>
     `<img src="${esc(p.basisUrl.replace(/\/$/, '') + pad)}" alt="${esc(alt)}" width="${breedte}" style="display:block;width:100%;max-width:${breedte}px;height:auto;border:0">`;
@@ -209,9 +259,10 @@ export function verpakMail(inhoud: string, p: { opmaak: Mailopmaak; organisatie:
   const kop = p.opmaak.logoUitHuisstijl && p.logo ? logoRij(p.logo) : bannerRij || (p.logo ? logoRij(p.logo) : '');
   // Staat er een banner onderaan, dan loopt die door in de voettekst: wit in plaats van een grijze streep eronder.
   const voetLijn = p.opmaak.voetBanner ? '#ffffff' : '#cfd6df';
-  const eigen = p.opmaak.voettekst ? maakHtml(p.opmaak.voettekst, { organisatie: p.organisatie, website }) : '';
-  const vast = `<p>Deze mail werd verstuurd door ${esc(p.organisatie)} via het inschrijvingsplatform <a href="${esc(p.basisUrl)}">${esc(website)}</a>.
-Je ontvangt ze omdat ${esc(p.reden ?? `je via dit platform contact had met ${p.organisatie}`)}.</p>`;
+  const eigen = p.opmaak.voettekst ? maakHtml(p.opmaak.voettekst, { organisatie: p.organisatie, adres, website }) : '';
+  const vast = `<p>Deze mail werd verstuurd door ${esc(p.organisatie)}${adres ? `, ${esc(adres)},` : ''} via het inschrijvingsplatform <a href="${esc(p.basisUrl)}">${esc(website)}</a>.
+Je ontvangt ze omdat ${esc(p.reden ?? `je via dit platform contact had met ${p.organisatie}`)}.${
+    p.opmaak.privacyUrl ? ` Lees hoe we met je gegevens omgaan in onze <a href="${esc(p.opmaak.privacyUrl)}">privacyverklaring</a>.` : ''}</p>`;
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f6f9"><tr><td align="center" style="padding:16px 8px">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:#ffffff;border-collapse:collapse">
 ${kop}

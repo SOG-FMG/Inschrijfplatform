@@ -38,6 +38,8 @@ const V = {
 export const SJABLONEN: SjabloonDefinitie[] = [
   {
     sleutel: 'bevestiging',
+    groep: 'inschrijving',
+    volgorde: 40,
     reden: 'je een inschrijving deed voor {{evenement}}',
     naam: 'Bevestiging van een inschrijving',
     omschrijving: 'Na het inschrijven via het formulier.',
@@ -74,6 +76,8 @@ Tot dan!`,
     // Niet 'herinnering': die sleutel is van de herinnering aan een voorinschrijving-uitnodiging (hieronder,
     // samen met 'uitnodiging' gegenereerd). Deze gaat naar wie al ingeschreven ís.
     sleutel: 'herinnering_deelnemer',
+    groep: 'dag',
+    volgorde: 90,
     reden: 'je ingeschreven bent voor {{evenement}}',
     naam: 'Herinnering voor wie ingeschreven is',
     omschrijving: 'Kort voor het evenement, op de datum die je per evenementdag instelt bij Instellingen → Dagen. Leeg = geen herinnering.',
@@ -104,6 +108,8 @@ Tot binnenkort!`,
   },
   {
     sleutel: 'wijziging',
+    groep: 'inschrijving',
+    volgorde: 50,
     reden: 'je een inschrijving voor {{evenement}} wijzigde',
     naam: 'Keuzes gewijzigd',
     omschrijving: 'Na het wijzigen van de lesjes via de persoonlijke link.',
@@ -130,6 +136,8 @@ Opnieuw iets aanpassen of annuleren? Gebruik {{beheerlink}}. Deel deze link niet
   },
   {
     sleutel: 'annulatie',
+    groep: 'inschrijving',
+    volgorde: 70,
     reden: 'je een inschrijving voor {{evenement}} annuleerde',
     naam: 'Inschrijving geannuleerd',
     omschrijving: 'Na het annuleren via de persoonlijke link.',
@@ -153,6 +161,8 @@ Toch komen? {{formulierlink}}.
   },
   {
     sleutel: 'schoolwijziging',
+    groep: 'inschrijving',
+    volgorde: 60,
     reden: 'de school je inschrijving voor {{evenement}} aanpaste',
     naam: 'Inschrijving aangepast door de school',
     omschrijving: 'Na een wijziging van het moment of de lesjes door de school (onthaal of organisator). Met een nieuwe QR-code.',
@@ -183,6 +193,8 @@ Toon op de dag zelf de QR-code uit deze mail, niet die uit een vorige mail. Je i
   },
   {
     sleutel: 'qrcode',
+    groep: 'dag',
+    volgorde: 80,
     reden: 'je ingeschreven bent voor {{evenement}}',
     naam: 'QR-code voor het onthaal',
     omschrijving: 'Voor inschrijvingen van vóór de QR-code: verstuurd met de knop "QR-code mailen" bij het evenement.',
@@ -213,6 +225,8 @@ Om het aanmelden aan het onthaal vlot te laten verlopen, vind je hieronder een Q
   },
   {
     sleutel: 'sessiegever',
+    groep: 'team',
+    volgorde: 100,
     reden: 'je geregistreerd bent als {{rol}} voor {{evenement}}',
     naam: 'Uitnodiging voor een sessiegever (lesgever, spreker)',
     omschrijving: 'Met de knop "Uitnodigen" bij de sessiegevers van een evenement. Hoe de sessiegever heet, volgt de installatie.',
@@ -237,6 +251,8 @@ Aanmelden gaat met je e-mailadres en een code die je per mail krijgt. Je hoeft g
   },
   {
     sleutel: 'aanmeldcode',
+    groep: 'team',
+    volgorde: 110,
     reden: 'iemand met dit adres een aanmeldcode vroeg',
     naam: 'Aanmeldcode voor een sessiegever',
     omschrijving: 'Een code van 6 cijfers om aan te melden op de pagina voor sessiegevers.',
@@ -256,6 +272,8 @@ Vroeg je geen code aan? Dan kan je deze mail negeren.`,
   },
   ...(['uitnodiging', 'herinnering'] as const).map((soort): SjabloonDefinitie => ({
     sleutel: soort,
+    groep: 'voor',
+    volgorde: soort === 'uitnodiging' ? 20 : 30,
     reden: 'je eerder interesse toonde (voorinschrijving) en nog niet ingeschreven bent voor {{evenement}}',
     naam: soort === 'uitnodiging' ? 'Uitnodiging om in te schrijven' : 'Herinnering om in te schrijven',
     omschrijving: 'Eén mail per gezin, met per kind een link naar het vooraf ingevulde formulier (Voorinschrijvingen → Uitnodigen).',

@@ -1591,8 +1591,15 @@ describe('mailteksten aanpassen (module mailsjablonen)', () => {
   test('lijst met sjablonen, velden en standaardtekst; enkel met het recht', async () => {
     const r = await api('GET', '/api/beheer/mailsjablonen');
     // 'herinnering_deelnemer' gaat naar wie al ingeschreven is; 'herinnering' nudget wie dat nog niet deed.
-    expect(r.data.map((s: any) => s.sleutel)).toEqual(['bevestiging', 'herinnering_deelnemer', 'wijziging', 'annulatie', 'schoolwijziging', 'qrcode', 'sessiegever', 'aanmeldcode', 'uitnodiging', 'herinnering', 'klaslijst', 'voorinschrijving']);
-    const b = r.data[0];
+    // In de volgorde van het verloop, over de modules heen, met een kop per groep.
+    expect(r.data.map((s: any) => s.sleutel)).toEqual([
+      'voorinschrijving', 'uitnodiging', 'herinnering',
+      'bevestiging', 'wijziging', 'schoolwijziging', 'annulatie',
+      'qrcode', 'herinnering_deelnemer',
+      'sessiegever', 'aanmeldcode', 'klaslijst',
+    ]);
+    expect([...new Set(r.data.map((s: any) => s.groepNaam))]).toEqual(['Vóór het inschrijven', 'Inschrijving', 'Vlak vóór de dag', 'Sessiegevers en team']);
+    const b = r.data.find((s: any) => s.sleutel === 'bevestiging');
     expect(b).toMatchObject({ module: 'Evenementen en inschrijvingen', aangepast: null });
     expect(b.velden.map((v: any) => v.naam)).toContain('beheerlink');
     expect(b.standaard.tekst).toContain('{{beheerlink}}');
@@ -1619,7 +1626,7 @@ describe('mailteksten aanpassen (module mailsjablonen)', () => {
     expect(mails[0].onderwerp).toBe('[Test] Ingeschreven: Infodagen 2027');
 
     expect((await api('PATCH', pad, { onderwerp: 'Ingeschreven: {{evenement}}', tekst })).data).toEqual({ ok: true });
-    expect((await api('GET', '/api/beheer/mailsjablonen')).data[0].aangepast).toMatchObject({ onderwerp: 'Ingeschreven: {{evenement}}', gewijzigdDoor: 'T I' });
+    expect((await api('GET', '/api/beheer/mailsjablonen')).data.find((s: any) => s.sleutel === 'bevestiging').aangepast).toMatchObject({ onderwerp: 'Ingeschreven: {{evenement}}', gewijzigdDoor: 'T I' });
 
     mails = [];
     const r = await registreer(deelnemer({ voornaam: 'Sjabloon', email: 'sjabloon@example.org' }), [vm1.id], []);
@@ -1678,6 +1685,28 @@ describe('mailteksten aanpassen (module mailsjablonen)', () => {
     expect(html).toContain(`Deze mail werd verstuurd door ${org} via het inschrijvingsplatform`);
     expect(html).toMatch(/Je ontvangt ze omdat je een inschrijving deed voor [^<]+\./);
     expect(html.indexOf('Opmaak')).toBeLessThan(html.indexOf('Je ontvangt ze omdat')); // de inhoud staat boven de voet
+
+    // Afzender bij Opmaak: naam en adres in de vaste regel en in de voettekst; leeg = terug naar de installatie.
+    expect(o).toMatchObject({ afzenderNaam: '', afzenderAdres: '', standaardNaam: org });
+    expect((await api('PATCH', '/api/beheer/mailsjablonen/opmaak', { afzenderNaam: 'x'.repeat(121), afzenderAdres: '' })).data.velden.afzenderNaam).toBeTruthy();
+    expect((await api('PATCH', '/api/beheer/mailsjablonen/opmaak', { afzenderNaam: ' Freinetmiddenschool  Gent ', afzenderAdres: 'Offerlaan 1, 9000 Gent' })).data).toEqual({ ok: true });
+    expect((await api('PATCH', '/api/beheer/mailsjablonen/opmaak', { voettekst: '**{{organisatie}}** · {{adres}}' })).data).toEqual({ ok: true });
+    expect((await api('GET', '/api/beheer/mailsjablonen/opmaak')).data).toMatchObject({ afzenderNaam: 'Freinetmiddenschool Gent', afzenderAdres: 'Offerlaan 1, 9000 Gent' });
+    const met = (await api('POST', '/api/beheer/mailsjablonen/bevestiging/voorbeeld', {})).data.html as string;
+    expect(met).toContain('Deze mail werd verstuurd door Freinetmiddenschool Gent, Offerlaan 1, 9000 Gent, via het inschrijvingsplatform');
+    expect(met).toContain('<strong>Freinetmiddenschool Gent</strong> · Offerlaan 1, 9000 Gent');
+    expect(met).not.toContain('privacyverklaring');
+
+    // Privacylink: enkel https, en dan onderaan elke mail.
+    expect((await api('PATCH', '/api/beheer/mailsjablonen/opmaak', { privacyUrl: 'javascript:alert(1)' })).data.velden.privacyUrl).toContain('https://');
+    expect((await api('PATCH', '/api/beheer/mailsjablonen/opmaak', { privacyUrl: 'http://school.example/privacy' })).status).toBe(400);
+    expect((await api('PATCH', '/api/beheer/mailsjablonen/opmaak', { privacyUrl: 'https://school.example/privacy' })).data).toEqual({ ok: true });
+    expect((await api('POST', '/api/beheer/mailsjablonen/bevestiging/voorbeeld', {})).data.html)
+      .toContain('Lees hoe we met je gegevens omgaan in onze <a href="https://school.example/privacy">privacyverklaring</a>.');
+    expect((await api('PATCH', '/api/beheer/mailsjablonen/opmaak', { privacyUrl: '' })).data).toEqual({ ok: true });
+
+    expect((await api('PATCH', '/api/beheer/mailsjablonen/opmaak', { afzenderNaam: '', afzenderAdres: '' })).data).toEqual({ ok: true });
+    expect((await api('POST', '/api/beheer/mailsjablonen/bevestiging/voorbeeld', {})).data.html).toContain(`Deze mail werd verstuurd door ${org} via het inschrijvingsplatform`);
 
     // Het voorbeeld in het dashboard toont dezelfde opmaak.
     expect((await api('POST', '/api/beheer/mailsjablonen/klaslijst/voorbeeld', {})).data.html).toContain('omdat je als leerkracht een lesje geeft op Infodagen 2027');

@@ -171,6 +171,12 @@ export interface Mailopmaak {
   voettekst: string;
   /** Bovenaan het logo van het evenement (Algemeen → Huisstijl) in plaats van de banner bovenaan. */
   logoUitHuisstijl: boolean;
+  /** Naam en adres van de afzender onderaan elke mail; leeg = de naam van de installatie (standaardNaam), zonder adres. */
+  afzenderNaam: string;
+  afzenderAdres: string;
+  /** Link naar de privacyverklaring onderaan elke mail; leeg = geen link. */
+  privacyUrl: string;
+  standaardNaam: string;
   velden: { naam: string; omschrijving: string }[];
   banners: Record<'kop' | 'voet', { breedte: number; hoogte: number; toon: string }>;
 }
@@ -179,6 +185,9 @@ export interface Mailsjabloon {
   sleutel: string;
   naam: string;
   omschrijving: string;
+  /** Kop waaronder de mail staat; de lijst komt al in de volgorde van het verloop. */
+  groep: string;
+  groepNaam: string;
   module: string;
   velden: { naam: string; omschrijving: string }[];
   standaard: { onderwerp: string; tekst: string };
@@ -253,6 +262,8 @@ export const beheerApi = {
 
   mailopmaak: () => call<Mailopmaak>('/api/beheer/mailsjablonen/opmaak'),
   bewaarVoettekst: (voettekst: string) => call<{ ok: true }>('/api/beheer/mailsjablonen/opmaak', { method: 'PATCH', body: { voettekst } }),
+  bewaarAfzender: (afzenderNaam: string, afzenderAdres: string, privacyUrl: string) =>
+    call<{ ok: true }>('/api/beheer/mailsjablonen/opmaak', { method: 'PATCH', body: { afzenderNaam, afzenderAdres, privacyUrl } }),
   bewaarLogoUitHuisstijl: (logoUitHuisstijl: boolean) =>
     call<{ ok: true }>('/api/beheer/mailsjablonen/opmaak', { method: 'PATCH', body: { logoUitHuisstijl } }),
   uploadBanner: (plaats: 'kop' | 'voet', bestand: File) =>

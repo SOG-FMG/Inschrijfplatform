@@ -3,7 +3,7 @@ import { DbFout } from '../../kern/fouten';
 import { json, nietGevonden } from '../../kern/http';
 import { installatie } from '../../kern/installatie';
 import { defineModule, type Module } from '../../kern/module';
-import { aangepastSjabloon, controleerSjabloon, leesOpmaak, maakHtml, maakOnderwerp, verpakMail, voorbeeldVelden, type SjabloonDefinitie } from '../../kern/sjablonen';
+import { aangepastSjabloon, controleerSjabloon, leesOpmaak, maakHtml, maakOnderwerp, SJABLOON_GROEPEN, verpakMail, voorbeeldVelden, type SjabloonDefinitie } from '../../kern/sjablonen';
 import { bewaarBanner, bewaarOpmaak, isPlaats, opmaak, verwijderBanner } from './opmaak';
 import { verstuur } from '../../mail';
 import { ValidatieFout } from '../../validatie';
@@ -107,18 +107,23 @@ export default defineModule({
            from mailsjablonen m left join gebruikers g on g.gebruiker_id = m.gewijzigd_door`,
         ).all<{ sleutel: string; onderwerp: string; tekst: string; gewijzigdOp: string; gewijzigdDoor: string | null }>();
         const aangepast = new Map(results.map((r) => [r.sleutel, r]));
-        return modules.flatMap((m) =>
-          (m.mailsjablonen ?? []).map((s) => ({
+        // In de volgorde van het verloop (groep, dan volgorde), niet per module: zie SjabloonDefinitie.volgorde.
+        const groepen = Object.keys(SJABLOON_GROEPEN);
+        return modules
+          .flatMap((m) => (m.mailsjablonen ?? []).map((s) => ({ s, m })))
+          .sort((a, b) => groepen.indexOf(a.s.groep) - groepen.indexOf(b.s.groep) || a.s.volgorde - b.s.volgorde)
+          .map(({ s, m }) => ({
             sleutel: s.sleutel,
             naam: s.naam,
             omschrijving: s.omschrijving,
+            groep: s.groep,
+            groepNaam: SJABLOON_GROEPEN[s.groep],
             module: m.naam,
             velden: s.velden.map(({ naam, omschrijving }) => ({ naam, omschrijving })),
             standaard: s.standaard,
             aangepast: aangepast.get(s.sleutel) ?? null,
             heeftSteekproef: !!s.steekproef,
-          })),
-        );
+          }));
       },
     },
     {

@@ -1,6 +1,7 @@
 import { audit } from '../../kern/audit';
 import type { Gebruiker } from '../../kern/toegang';
-import { BANNERS, controleerSjabloon, leesOpmaak, VOETTEKST_VELDEN, type SjabloonDefinitie } from '../../kern/sjablonen';
+import { BANNERS, controleerSjabloon, isHttpsUrl, leesOpmaak, VOETTEKST_VELDEN, type SjabloonDefinitie } from '../../kern/sjablonen';
+import { installatie } from '../../kern/installatie';
 import type { Env } from '../../types';
 import { ValidatieFout } from '../../validatie';
 
@@ -33,7 +34,7 @@ export function afmetingen(data: Uint8Array): { type: 'image/png' | 'image/jpeg'
 }
 
 const VOETTEKST_DEF: SjabloonDefinitie = {
-  sleutel: 'voettekst', naam: 'Voettekst', omschrijving: '', reden: '', velden: VOETTEKST_VELDEN, standaard: { onderwerp: '', tekst: '' },
+  sleutel: 'voettekst', naam: 'Voettekst', groep: 'voor', volgorde: 0, omschrijving: '', reden: '', velden: VOETTEKST_VELDEN, standaard: { onderwerp: '', tekst: '' },
 };
 
 export async function opmaak(env: Env) {
@@ -44,6 +45,11 @@ export async function opmaak(env: Env) {
     voetBanner: o.voetBanner ? basis + o.voetBanner : null,
     voettekst: o.voettekst ?? '',
     logoUitHuisstijl: o.logoUitHuisstijl,
+    afzenderNaam: o.afzenderNaam ?? '',
+    afzenderAdres: o.afzenderAdres ?? '',
+    privacyUrl: o.privacyUrl ?? '',
+    /** Wat er staat als de naam leeg blijft (ORGANISATIE_NAAM van de installatie). */
+    standaardNaam: installatie(env).organisatie,
     velden: VOETTEKST_VELDEN.map(({ naam, omschrijving }) => ({ naam, omschrijving })),
     banners: BANNERS,
   };
@@ -64,6 +70,27 @@ export async function bewaarOpmaak(env: Env, g: Gebruiker, body: any, ip: string
     stmts.push(
       env.DB.prepare(`update mailopmaak set voettekst = ?, ${stap} where id = 1`).bind(tekst || null, g.gebruikerId),
       audit(env, g, 'mailopmaak', '1', 'VOETTEKST', undefined, ip),
+    );
+  }
+  if (typeof body?.afzenderNaam === 'string' || typeof body?.afzenderAdres === 'string') {
+    const lees = (v: unknown) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : '');
+    const naam = lees(body.afzenderNaam);
+    const adres = lees(body.afzenderAdres);
+    const fouten: Record<string, string> = {};
+    if (naam.length > 120) fouten.afzenderNaam = 'Maximaal 120 tekens.';
+    if (adres.length > 200) fouten.afzenderAdres = 'Maximaal 200 tekens.';
+    if (Object.keys(fouten).length) throw new ValidatieFout(fouten);
+    stmts.push(
+      env.DB.prepare(`update mailopmaak set afzender_naam = ?, afzender_adres = ?, ${stap} where id = 1`).bind(naam || null, adres || null, g.gebruikerId),
+      audit(env, g, 'mailopmaak', '1', 'AFZENDER', { naam: naam || null, adres: adres || null }, ip),
+    );
+  }
+  if (typeof body?.privacyUrl === 'string') {
+    const url = body.privacyUrl.trim();
+    if (url && (!isHttpsUrl(url) || url.length > 500)) throw new ValidatieFout({ privacyUrl: 'Geef een volledig adres dat begint met https:// (maximaal 500 tekens).' });
+    stmts.push(
+      env.DB.prepare(`update mailopmaak set privacy_url = ?, ${stap} where id = 1`).bind(url || null, g.gebruikerId),
+      audit(env, g, 'mailopmaak', '1', 'PRIVACY_URL', { url: url || null }, ip),
     );
   }
   if (typeof body?.logoUitHuisstijl === 'boolean') {

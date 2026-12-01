@@ -251,6 +251,33 @@ Persoonsgegevens staan versleuteld in D1. Rechtstreeks met SQL in de database ki
 - **Handleiding** (`/dashboard/help`): stappen per onderwerp; *Help bij deze pagina* in de zijbalk opent de stap over de huidige pagina. Teksten in `frontend/src/dashboard/help/handleidingen.tsx`.
 - Op een computer staat het dashboard op 85% (`--d-zoom` in `dashboard.css`); op een smartphone en op de formulieren voor ouders niet.
 
+## Mails
+
+**Mailteksten** (`/dashboard/mailteksten`) toont elke mail in de volgorde van het verloop, onder vier koppen. Bij **Opmaak van alle mails** stel je de afzender in (naam en adres, voor de vaste regel onderaan elke mail en de velden `{{organisatie}}` en `{{adres}}` in de voettekst), de link naar de privacyverklaring (https, komt onderaan elke mail), de banners en de voettekst. Een lege naam valt terug op `ORGANISATIE_NAAM` uit `backend/wrangler.toml`.
+
+| Groep | Volgorde | Sleutel | Mail |
+| --- | --- | --- | --- |
+| Vóór het inschrijven | 10 | `voorinschrijving` | Bevestiging van een voorinschrijving |
+| | 20 | `uitnodiging` | Uitnodiging om in te schrijven |
+| | 30 | `herinnering` | Herinnering om in te schrijven |
+| Inschrijving | 40 | `bevestiging` | Bevestiging van een inschrijving |
+| | 50 | `wijziging` | Keuzes gewijzigd (door de ouder) |
+| | 60 | `schoolwijziging` | Inschrijving aangepast door de school |
+| | 70 | `annulatie` | Inschrijving geannuleerd |
+| Vlak vóór de dag | 80 | `qrcode` | QR-code voor het onthaal |
+| | 90 | `herinnering_deelnemer` | Herinnering voor wie ingeschreven is |
+| Sessiegevers en team | 100 | `sessiegever` | Uitnodiging voor een sessiegever |
+| | 110 | `aanmeldcode` | Aanmeldcode voor een sessiegever |
+| | 120 | `klaslijst` | Klaslijst voor een leerkracht |
+
+**Een nieuwe mail toevoegen**
+
+1. Voeg een `SjabloonDefinitie` toe aan de lijst `SJABLONEN` van de module waar de mail bij hoort (bv. `backend/src/modules/evenementen/mails.ts`): `sleutel`, `naam`, `omschrijving`, `reden` ("Je ontvangt ze omdat …"), `velden` (met een voorbeeldwaarde) en de `standaard`-tekst. Geef ook `groep` en `volgorde` (verplicht; TypeScript weigert anders). Kies een vrij nummer tussen de bestaande, bv. 45 voor een mail tussen de bevestiging en de wijziging. Past de mail in geen enkele groep, voeg dan een groep toe aan `SJABLOON_GROEPEN` in `backend/src/kern/sjablonen.ts`.
+2. Schrijf de functie die de mail maakt met `mailVolgensSjabloon(...)` en verstuur ze met `verstuur(...)` (of `stuurEnLog(...)` voor een mail aan een deelnemer, dan komt ze in `mail_berichten`). Zie `bevestigingsmail` als voorbeeld.
+3. Werk de volgorde bij in de test *lijst met sjablonen* (`backend/test/registratie.test.ts`) en in de tabel hierboven.
+
+De mail verschijnt dan vanzelf op de juiste plaats bij Mailteksten, met voorbeeld, testmail en *Standaardtekst terugzetten*.
+
 ## Nog te bouwen
 
 - Beheerdashboard: deelnemerslijst op het scherm, verplaatsen.

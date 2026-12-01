@@ -41,6 +41,8 @@ interface FormulierRij {
 export const SJABLONEN: SjabloonDefinitie[] = [
   {
     sleutel: 'voorinschrijving',
+    groep: 'voor',
+    volgorde: 10,
     naam: 'Bevestiging van een voorinschrijving',
     omschrijving: 'Na het invullen van het voorinschrijvingsformulier.',
     reden: 'je via ons formulier een voorinschrijving deed voor {{kind}}',
