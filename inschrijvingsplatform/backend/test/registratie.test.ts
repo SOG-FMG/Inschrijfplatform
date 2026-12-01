@@ -1337,16 +1337,34 @@ describe('e-mail via de Power Automate-webhook', () => {
     await sql(`update deelnemers set komt_niet = 1 where deelnemer_id = ?`, idNiet);
     await wacht();
 
+    const herinneringen = () => aanroepen.filter((a) => a.body.type === 'herinnering_deelnemer').length;
+    const trigger = async (cron: string) => {
+      await worker.scheduled!({ cron, scheduledTime: Date.now(), noRetry() {} } as ScheduledController, env, ctx);
+      await wacht();
+    };
+
+    // De herinneringen horen bij de trigger van elke 5 minuten, niet bij de nachtelijke run. (Die nachtelijke run
+    // starten we hier niet: ze anonimiseert ook testgegevens van andere tests.)
+    const { default: evenementen } = await import('../src/modules/evenementen/module');
+    expect(evenementen.taken!.find((t) => t.naam === 'herinneringen versturen')?.wanneer).toBe('elke5min');
+    expect(evenementen.taken!.filter((t) => t.wanneer === 'elke5min')).toHaveLength(1);
+
+    // Via de trigger van elke 5 minuten: hoogstens PER_RUN (25) per keer.
     aanroepen = [];
-    const eerste = await verstuurHerinneringen(env);
-    expect(eerste.verstuurd).toBeGreaterThan(0);
-    expect(aanroepen.filter((a) => a.body.type === 'herinnering_deelnemer')).toHaveLength(eerste.verstuurd);
+    await trigger('*/5 * * * *');
+    expect(herinneringen()).toBeGreaterThan(0);
+    expect(herinneringen()).toBeLessThanOrEqual(25);
+
+    // De rest in één keer (enkel in de test), daarna klopt het verslag met de mails.
+    aanroepen = [];
+    const rest = await verstuurHerinneringen(env, 10_000);
+    expect(herinneringen()).toBe(rest.verstuurd);
     // Wie op "komt niet" staat, kreeg er geen en staat ook niet als verstuurd genoteerd.
     expect(await een(`select 1 as x from herinneringen where deelnemer_id = ?`, idNiet)).toBeNull();
 
-    // Een tweede run stuurt niemand een tweede keer.
+    // Een volgende run stuurt niemand een tweede keer.
     aanroepen = [];
-    expect((await verstuurHerinneringen(env)).verstuurd).toBe(0);
+    expect((await verstuurHerinneringen(env, 10_000)).verstuurd).toBe(0);
     expect(aanroepen).toHaveLength(0);
 
     await sql(`update evenement_dagen set datum = ?, herinnering_op = null where dag_id = ?`, oudeDatum, dagId);

@@ -65,8 +65,17 @@ export interface Recht {
   ookPlatformbeheerder?: boolean;
 }
 
+/**
+ * De twee Cron Triggers (wrangler.toml [triggers], per installatie dezelfde twee): één keer per nacht, en elke
+ * 5 minuten voor mails in kleine reeksen (onder de limiet van de mailbox, zie README "Achtergrond: limieten").
+ */
+export const CRON_DAGELIJKS = '15 3 * * *';
+export const CRON_ELKE_5_MIN = '*/5 * * * *';
+
 export interface Taak {
   naam: string;
+  /** Standaard één keer per nacht. 'elke5min' = bij elke run van CRON_ELKE_5_MIN (houd zo'n taak kort en goedkoop). */
+  wanneer?: 'dagelijks' | 'elke5min';
   /**
    * Dagelijks (Cron Trigger). Geeft eventueel een aantal terug voor de logregel (bv. aantal verwijderde rijen).
    * `modules` = alle modules in de code (ook niet-actieve: hun tabellen bestaan in elke installatie).

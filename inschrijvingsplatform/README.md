@@ -281,7 +281,32 @@ De mail verschijnt dan vanzelf op de juiste plaats bij Mailteksten, met voorbeel
 ## Nog te bouwen
 
 - Beheerdashboard: deelnemerslijst op het scherm, verplaatsen.
-- Herinneringsmail en mail bij doorschuiven van de wachtlijst.
+- Mail bij doorschuiven van de wachtlijst.
 - Check-in op de dag zelf: gebouwd, zie [Plan_Checkin_en_Aanwezigheid.md](Plan_Checkin_en_Aanwezigheid.md). Nog te doen: testen op echte toestellen, mail bij het doorschuiven van de wachtlijst, instelbare termen en talen per organisatie.
 - Officiële lijst van Belgische gemeenten (NIS-codes).
 - Sleutelrotatie voor `ENCRYPTION_KEY`. Het formaat (`v1.`) is erop voorzien, de rotatie zelf nog niet.
+
+## Achtergrond: limieten bij het versturen van mails
+
+Het platform verstuurt via een Power Automate-flow en een gedeelde mailbox in Exchange Online (zie [Webhook.md](Webhook.md)). Microsoft legt daar limieten op. Stand december 2026:
+
+| Onderdeel | Limiet | Wat als je erboven gaat |
+| --- | --- | --- |
+| Gedeelde mailbox (Exchange Online) | **30 berichten per minuut**, 10.000 ontvangers per 24 uur | Boven de 30 per minuut: Exchange zet de mails in een wachtrij en ze vertrekken later. Boven de daglimiet: de mailbox kan 24 uur niets meer versturen. Niet te verhogen. |
+| Outlook-verbinding in Power Automate | 300 acties per minuut per verbinding | De flow wacht en probeert opnieuw. |
+| Power Automate (Microsoft 365-licentie) | ongeveer 6.000 acties per 24 uur, gedeeld over alle flows van de eigenaar | Een mail kost ongeveer 4 à 5 acties (trigger, Parse JSON, Condition, verzenden). Pas boven 1.000 mails per dag komt dit in zicht. |
+| Teams-kanaal | geen: de flow post niets in het kanaal | — |
+| Spamfilter van Microsoft | geen vast getal | Een plotse piek naar veel externe adressen kan de mailbox laten blokkeren. Een beheerder van de tenant moet ze dan vrijgeven. |
+
+**Hoe het platform daarmee omgaat**
+
+- **Knoppen voor mails in bulk** (bevestiging opnieuw sturen, QR-code mailen, uitnodigingen en herinneringen bij Voorinschrijvingen): 25 mails per reeks, met **75 seconden pauze** tussen twee reeksen. Dat is ongeveer 20 per minuut, onder de limiet. 100 mails duren zo ongeveer 5 minuten. Het dashboard toont de teller; laat de pagina open tot het klaar is. Instellen in `frontend/src/dashboard/mailtempo.ts`.
+- **Herinneringen voor wie ingeschreven is**: vanaf het ingestelde tijdstip 25 per run, elke 5 minuten (Cron Trigger `*/5 * * * *`, zie `PER_RUN` in `backend/src/modules/evenementen/herinneringen.ts`). 300 herinneringen duren zo een uur.
+- **Losse mails** (een bevestiging na het inschrijven, een wijziging, een annulatie) vertrekken meteen.
+- **Kleine reeksen zonder pauze**: uitnodigingen aan sessiegevers, klaslijsten aan leerkrachten en de vraag bij dubbels gaan in één keer. Dat zijn meestal enkele tientallen mails, vaak naar het eigen domein. Gaat het om meer dan 30, verstuur ze dan in delen.
+
+**"Verzonden" in het platform betekent: aanvaard door de flow.** De webhook antwoordt vóór Outlook de mail verstuurt. Een fout in de Outlook-stap (verlopen verbinding, geen rechten op de gedeelde mailbox) zie je enkel in Power Automate bij *Uitvoeringsgeschiedenis*. Kijk daar na een grote verzending.
+
+**Cron Triggers.** Elke installatie heeft er twee (`15 3 * * *` en `*/5 * * * *`). Op het gratis plan van Cloudflare zijn er hoogstens 5 per account; fmg en test samen gebruiken er 4.
+
+Bronnen: [Exchange Online limits](https://learn.microsoft.com/en-us/office365/servicedescriptions/exchange-online-service-description/exchange-online-limits) · [Outbound sending limits](https://learn.microsoft.com/en-us/defender-office-365/outbound-spam-sending-limits-troubleshoot) · [Office 365 Outlook connector](https://learn.microsoft.com/en-us/connectors/office365/) · [Power Platform request limits](https://learn.microsoft.com/nl-nl/power-platform/admin/api-request-limits-allocations) · [Cloudflare Workers limits](https://developers.cloudflare.com/workers/platform/limits/)

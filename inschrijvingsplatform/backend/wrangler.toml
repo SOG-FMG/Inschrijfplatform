@@ -41,9 +41,10 @@ name = "RL_MELDING"
 namespace_id = "1002"
 simple = { limit = 5, period = 60 }
 
-# Dagelijks: anonimisering na de bewaartermijn en opruimen van oude meldingen. Tijd in UTC.
+# Tijd in UTC. "15 3 * * *": dagelijks (anonimiseren, opruimen). "*/5 * * * *": mails in kleine reeksen
+# (herinneringen, 25 per run). Zie CRON_DAGELIJKS en CRON_ELKE_5_MIN in src/kern/module.ts.
 [triggers]
-crons = ["15 3 * * *"]
+crons = ["15 3 * * *", "*/5 * * * *"]
 
 [observability]
 enabled = true
@@ -114,7 +115,7 @@ namespace_id = "1102"
 simple = { limit = 5, period = 60 }
 
 [env.test.triggers]
-crons = ["15 3 * * *"]
+crons = ["15 3 * * *", "*/5 * * * *"]
 
 [env.test.observability]
 enabled = true
@@ -158,7 +159,7 @@ namespace_id = "1202"
 simple = { limit = 5, period = 60 }
 
 [env.wisp.triggers]
-crons = ["15 3 * * *"]
+crons = ["15 3 * * *", "*/5 * * * *"]
 
 [env.wisp.observability]
 enabled = true
@@ -196,7 +197,7 @@ MAIL_PROVIDER = "log"
 # namespace_id = "1202"
 # simple = { limit = 5, period = 60 }
 # [env.<naam>.triggers]
-# crons = ["15 3 * * *"]
+# crons = ["15 3 * * *", "*/5 * * * *"]
 # [env.<naam>.observability]
 # enabled = true
 # [env.<naam>.vars]

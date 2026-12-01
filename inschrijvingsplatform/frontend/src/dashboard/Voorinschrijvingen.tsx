@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { beheerApi, historiekApi, type EvenementKort, type ImportRij, type ImportStatistiek, type Profiel, type UitnodigingOverzicht } from '../services/beheerApi';
 import { decodeer, herkenDatumvorm, leesCsv, leesDatum, splitsNaam, stelKoppelingVoor, VELDEN, type Datumvorm, type Koppeling } from './import/importlogica';
 import { KinderenNakijken, maakSchoolKeuzes, ScholenKoppelen, schoolVan, useScholen, type PersoonNakijk, type SchoolKeuze } from './import/Koppelen';
+import { duurTekst, TEMPO_UITLEG, wachtPauze } from './mailtempo';
 import { datumTijd, foutTekst, Invoer, Link, Melding } from './ui';
 import { VoorinschrijfFormulieren } from './VoorinschrijfFormulieren';
 
@@ -131,14 +132,17 @@ function Uitnodigen({ importId, evenementen }: { importId: string; evenementen: 
 
   async function verstuur(soort: 'uitnodiging' | 'herinnering') {
     const ev = open.find((e) => e.id === evenementId);
+    const aantal = soort === 'uitnodiging' ? overzicht?.contacten ?? 0 : overzicht?.verstuurd ?? 0;
     const vraag = soort === 'uitnodiging'
       ? `Uitnodigingen versturen voor "${ev?.titel}" naar ${overzicht?.contacten ?? '?'} gezin(nen)?`
       : `Een herinnering versturen voor "${ev?.titel}" aan wie nog niet reageerde?`;
-    if (!confirm(vraag)) return;
+    if (!confirm(`${vraag} Dat duurt ${duurTekst(aantal)}.\n\n${TEMPO_UITLEG}`)) return;
     setMelding(null);
     let totaal = 0;
     try {
-      for (;;) {
+      // Per reeks, met een pauze ertussen (mailtempo.ts).
+      for (let eerste = true; ; eerste = false) {
+        if (!eerste) await wachtPauze((s) => setBezig(`${totaal} verstuurd · volgende reeks over ${s} s`));
         setBezig(`${totaal} verstuurd…`);
         const r = await beheerApi.verstuurUitnodigingen(importId, evenementId, soort);
         totaal += r.verstuurd;
@@ -164,6 +168,7 @@ function Uitnodigen({ importId, evenementen }: { importId: string; evenementen: 
     <div className="d-kaart">
       <h3>Uitnodigen om in te schrijven</h3>
       <p className="d-klein">Eén mail per gezin, met per kind een link naar het formulier waarin de gegevens al ingevuld zijn, een link om een ander kind in te schrijven, en een link "komt niet". Kinderen die al ingeschreven zijn, krijgen niets.</p>
+      <p className="d-klein">{TEMPO_UITLEG}</p>
       <div className="d-werkbalk">
         <select aria-label="Evenement" value={evenementId} onChange={(e) => setEvenementId(e.target.value)}>
           {open.map((e) => <option key={e.id} value={e.id}>{e.titel}</option>)}

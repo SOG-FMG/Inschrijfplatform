@@ -3,7 +3,7 @@ import { DbFout } from './kern/fouten';
 import { MeldingFout } from './modules/meldingen/db';
 import { cors, json, leesJson, nietGevonden } from './kern/http';
 import { installatie } from './kern/installatie';
-import type { BeheerCtx, PubliekCtx } from './kern/module';
+import { CRON_ELKE_5_MIN, type BeheerCtx, type PubliekCtx } from './kern/module';
 import { maakRegister, type Register } from './kern/register';
 import { leesAanpassingen } from './kern/rollen';
 import { huidigeGebruiker } from './kern/toegang';
@@ -137,29 +137,35 @@ export default {
   },
 
   /**
-   * Dagelijks (wrangler.toml [triggers]): de taken van alle actieve modules, na elkaar (de kern als laatste).
+   * Cron Triggers (wrangler.toml [triggers]): 's nachts de dagelijkse taken van alle actieve modules, en elke
+   * 5 minuten de taken met wanneer: 'elke5min' (mails in kleine reeksen). Na elkaar, de kern als laatste.
    * Eén mislukte taak houdt de andere niet tegen.
    */
-  async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
-    const taken = huidigRegister(env).taken;
+  async scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+    // Elke 5 minuten enkel de taken die daarvoor bedoeld zijn; elke andere trigger is de nachtelijke run.
+    const vaak = controller.cron === CRON_ELKE_5_MIN;
+    const taken = huidigRegister(env).taken.filter(({ taak }) => (taak.wanneer === 'elke5min') === vaak);
+    if (!taken.length) return;
     const naElkaar = async () => {
       const uitkomsten: PromiseSettledResult<number | void>[] = [];
       for (const { taak } of taken) uitkomsten.push(...(await Promise.allSettled([taak.uitvoeren(env, { modules: ALLE_MODULES })])));
       return uitkomsten;
     };
     ctx.waitUntil(
-      naElkaar().then((uitkomsten) =>
+      naElkaar().then((uitkomsten) => {
+        // Elke 5 minuten enkel loggen als er iets gebeurde, anders loopt het logboek vol met lege regels.
+        if (vaak && uitkomsten.every((u) => u.status === 'fulfilled' && !u.value)) return;
         console.log(
           JSON.stringify({
-            taak: 'dagelijks',
+            taak: vaak ? 'elke 5 minuten' : 'dagelijks',
             resultaten: uitkomsten.map((u, i) => ({
               module: taken[i].module.id,
               taak: taken[i].taak.naam,
               ...(u.status === 'fulfilled' ? { aantal: u.value ?? null } : { fout: String(u.reason).slice(0, 200) }),
             })),
           }),
-        ),
-      ),
+        );
+      }),
     );
   },
 } satisfies ExportedHandler<Env>;

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { beheerApi, type BevestigingRij } from '../services/beheerApi';
+import { duurTekst, TEMPO_UITLEG, wachtPauze } from './mailtempo';
 import { datumTijd, foutTekst, Melding, Venster } from './ui';
 
 type Filter = 'mislukt' | 'onbekend' | 'alle';
@@ -25,6 +26,7 @@ export function Bevestigingen({ evenementId, titel, onSluit }: { evenementId: st
   const [uitslagen, setUitslagen] = useState<Record<string, Uitslag>>({});
   const [voortgang, setVoortgang] = useState<{ klaar: number; totaal: number } | null>(null);
   const [samenvatting, setSamenvatting] = useState<string | null>(null);
+  const [pauze, setPauze] = useState<number | null>(null);
 
   useEffect(() => {
     beheerApi
@@ -79,13 +81,21 @@ export function Bevestigingen({ evenementId, titel, onSluit }: { evenementId: st
     // In de volgorde van de lijst, zodat de voortgang van boven naar onder loopt.
     const lijst = (rijen ?? []).filter((r) => gekozen.has(r.id)).map((r) => r.id);
     if (!lijst.length) return;
-    if (!confirm(`De bevestiging opnieuw sturen aan ${lijst.length} inschrijving(en)?\n\nElke mail bevat een nieuwe persoonlijke link; de vorige link van die persoon werkt daarna niet meer.`)) return;
+    if (!confirm(
+      `De bevestiging opnieuw sturen aan ${lijst.length} inschrijving(en)? Dat duurt ${duurTekst(lijst.length)}.\n\n` +
+      `Elke mail bevat een nieuwe persoonlijke link; de vorige link van die persoon werkt daarna niet meer.\n\n${TEMPO_UITLEG}`,
+    )) return;
     setSamenvatting(null);
     setUitslagen((u) => Object.fromEntries(Object.entries(u).filter(([id]) => !lijst.includes(id))));
     setVoortgang({ klaar: 0, totaal: lijst.length });
     let ok = 0;
     let nietOk = 0;
     for (let i = 0; i < lijst.length; i += perKeer) {
+      // Pauze tussen twee reeksen (niet vóór de eerste): zie mailtempo.ts.
+      if (i > 0) {
+        await wachtPauze(setPauze);
+        setPauze(null);
+      }
       const reeks = lijst.slice(i, i + perKeer);
       try {
         const { uitslagen: nieuw } = await beheerApi.stuurBevestigingen(evenementId, reeks);
@@ -121,6 +131,7 @@ export function Bevestigingen({ evenementId, titel, onSluit }: { evenementId: st
             Kies wie de bevestigingsmail opnieuw krijgt. De mail bevat de momenten, de keuzes, de QR-code en een <strong>nieuwe</strong> persoonlijke
             link; de vorige link van die persoon vervalt zodra de mail vertrokken is.
           </p>
+          <p className="d-klein">{TEMPO_UITLEG}</p>
           <div className="d-werkbalk">
             <select value={filter} onChange={(e) => setFilter(e.target.value as Filter)} aria-label="Welke inschrijvingen">
               <option value="mislukt">Laatste mail mislukt ({aantallen.mislukt})</option>
@@ -178,7 +189,9 @@ export function Bevestigingen({ evenementId, titel, onSluit }: { evenementId: st
 
           <div className="d-knoppen">
             <span className="d-klein" style={{ marginRight: 'auto' }}>
-              {voortgang ? `Bezig: ${voortgang.klaar} van ${voortgang.totaal}…` : `${gekozen.size} gekozen`}
+              {voortgang
+                ? `Bezig: ${voortgang.klaar} van ${voortgang.totaal}${pauze ? ` · volgende reeks over ${pauze} s` : '…'}`
+                : `${gekozen.size} gekozen${gekozen.size ? ` · duurt ${duurTekst(gekozen.size)}` : ''}`}
             </span>
             <button type="button" className="d-knop d-knop--secundair" onClick={onSluit} disabled={bezig}>Sluiten</button>
             <button type="button" className="d-knop" onClick={verstuur} disabled={bezig || gekozen.size === 0}>

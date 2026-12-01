@@ -6,23 +6,23 @@ import { herinneringsmail } from './mails';
 import { mailGegevens } from './registratie';
 
 /**
- * Herinneringsmail kort voor het evenement, verstuurd door de dagelijkse taak.
+ * Herinneringsmail kort voor het evenement, verstuurd door de taak die elke 5 minuten loopt (CRON_ELKE_5_MIN).
  *
  * Per evenementdag stel je bij Instellingen → Dagen in wanneer ze mag vertrekken (veld
- * `evenement_dagen.herinnering_op`). Leeg = geen herinnering. De cron loopt één keer per dag, dus de
- * herinnering vertrekt op de eerste run ná dat tijdstip.
+ * `evenement_dagen.herinnering_op`). Leeg = geen herinnering. Vanaf dat tijdstip vertrekken ze in reeksen van
+ * PER_RUN, één reeks per 5 minuten, tot iedereen er een kreeg.
  *
  * Wie er géén krijgt: wie geannuleerd is, wie op "komt niet" staat, wie geanonimiseerd is, en wie ze al kreeg
  * (tabel `herinneringen`, één rij per deelnemer en dag).
  */
 
 /**
- * Hoeveel per run. Een cron-run heeft begrensde tijd en subrequests, dus dit is een plafond en geen doel: wat
- * er niet meer bij past, gaat op de volgende run mee. Zet het niet te laag, want dat kost een hele dag.
+ * Hoeveel per run: 25 per 5 minuten, ruim onder de limiet van de mailbox (30 per minuut) en zonder piek voor de
+ * spamfilter. 300 herinneringen duren zo een uur. Zie README, "Achtergrond: limieten bij het versturen van mails".
  */
-const PER_RUN = 500;
+export const PER_RUN = 25;
 
-export async function verstuurHerinneringen(env: Env) {
+export async function verstuurHerinneringen(env: Env, max = PER_RUN) {
   const nu = new Date().toISOString();
   const { results } = await env.DB.prepare(
     `select distinct i.deelnemer_id, i.dag_id
@@ -38,7 +38,7 @@ export async function verstuurHerinneringen(env: Env) {
        and not exists (select 1 from herinneringen h where h.deelnemer_id = i.deelnemer_id and h.dag_id = i.dag_id)
      limit ?3`,
   )
-    .bind(nu, vandaag(), PER_RUN)
+    .bind(nu, vandaag(), max)
     .all<{ deelnemer_id: string; dag_id: string }>();
 
   let verstuurd = 0;

@@ -120,7 +120,7 @@ export const SCHEMA: Record<Soort, Definitie> = {
       { naam: 'eind_uur', label: 'Tot', type: 'uur', verplicht: true },
       { naam: 'sessiekeuze_tot', label: 'Lesjes kiezen tot', type: 'datumtijd', hulp: 'Daarna enkel nog een moment kiezen' },
       { naam: 'herinnering_op', label: 'Herinnering versturen op', type: 'datumtijd',
-        hulp: 'Leeg = geen herinnering. De dagelijkse taak stuurt ze op de eerste run na dit tijdstip, niet naar wie geannuleerd is of op "komt niet" staat.' },
+        hulp: 'Leeg = geen herinnering. Vanaf dit tijdstip vertrekken ze in reeksen van 25, elke 5 minuten (300 duren zo een uur), niet naar wie geannuleerd is of op "komt niet" staat.' },
       { naam: 'status', label: 'Status', type: 'keuze', verplicht: true, standaard: 'actief', opties: STATUS_ACTIEF },
       volgorde,
     ],

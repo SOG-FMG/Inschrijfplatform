@@ -4,6 +4,7 @@ import { Scanner } from '../components/Scanner';
 import { aanwezigheidApi, type AanwezigheidOverzicht, leesCheckinQr, type OverzichtDeelnemer, VIA_TEKST } from '../services/aanwezigheidApi';
 import type { Profiel } from '../services/beheerApi';
 import '../pages/dag.css';
+import { duurTekst, TEMPO_UITLEG, wachtPauze } from './mailtempo';
 import { foutTekst, Link, Melding, Qr } from './ui';
 
 /**
@@ -248,14 +249,18 @@ function QrMails({ evenementId }: { evenementId: string }) {
   }, [evenementId]);
 
   const verstuur = async () => {
-    if (!confirm(`De QR-code mailen aan ${te} inschrijving(en) die er nog geen kregen?`)) return;
+    if (!confirm(`De QR-code mailen aan ${te} inschrijving(en) die er nog geen kregen? Dat duurt ${duurTekst(te ?? 0)}.\n\n${TEMPO_UITLEG}`)) return;
     setBezig(true);
     setMelding('');
     let totaal = 0;
     let mislukt = 0;
     try {
-      // Per reeks; stopt als er niets meer te versturen is of als een hele reeks mislukt.
-      for (;;) {
+      // Per reeks, met een pauze ertussen (mailtempo.ts); stopt als er niets meer te versturen is of als een hele reeks mislukt.
+      for (let eerste = true; ; eerste = false) {
+        if (!eerste) {
+          await wachtPauze((s) => setMelding(`${totaal} verstuurd · volgende reeks over ${s} s`));
+          setMelding(`${totaal} verstuurd…`);
+        }
         const r = await aanwezigheidApi.verstuurQrMails(evenementId);
         totaal += r.verstuurd;
         mislukt += r.mislukt;
@@ -273,7 +278,8 @@ function QrMails({ evenementId }: { evenementId: string }) {
     <section className="d-kaart">
       <h2>QR-code mailen</h2>
       <p>Wie inschreef vóór de QR-code bestond, heeft er nog geen in de mail. Stuur hen een mail met hun inschrijving en de QR-code, bij voorkeur een week vooraf.</p>
-      {te === null ? <p className="d-klein">Even geduld…</p> : <p><strong>{te}</strong> inschrijving(en) zonder QR-code in de mail.</p>}
+      {te === null ? <p className="d-klein">Even geduld…</p> : <p><strong>{te}</strong> inschrijving(en) zonder QR-code in de mail{te ? ` (versturen duurt ${duurTekst(te)})` : ''}.</p>}
+      <p className="d-klein">{TEMPO_UITLEG}</p>
       {melding && <Melding soort="ok">{melding}</Melding>}
       <button type="button" className="d-knop" disabled={!te || bezig} onClick={verstuur}>{bezig ? 'Bezig met versturen…' : 'QR-code mailen'}</button>
     </section>

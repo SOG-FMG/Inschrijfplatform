@@ -457,7 +457,8 @@ export default defineModule({
 
   taken: [
     // De taak logt het aantal verstuurde mails; de rest van het verslag is voor de tests.
-    { naam: 'herinneringen versturen', uitvoeren: async (env) => (await verstuurHerinneringen(env)).verstuurd },
+    // Elke 5 minuten een kleine reeks (PER_RUN), zodat de mailbox onder haar limiet blijft.
+    { naam: 'herinneringen versturen', wanneer: 'elke5min', uitvoeren: async (env) => (await verstuurHerinneringen(env)).verstuurd },
     { naam: 'verlopen evenementen anonimiseren', uitvoeren: (env) => anonimiseerVerlopenEvenementen(env) },
     { naam: 'bestaande inschrijvingen aan contacten koppelen', uitvoeren: (env) => koppelBestaandeDeelnemers(env) },
   ],
