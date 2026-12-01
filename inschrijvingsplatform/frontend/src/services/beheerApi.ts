@@ -275,6 +275,11 @@ export const beheerApi = {
   wijzigGegevens: (deelnemerId: string, g: Partial<DeelnemerGegevens>) =>
     call<{ ok: true; gewijzigd: string[] }>(`/api/beheer/deelnemers/${deelnemerId}/gegevens`, { method: 'PATCH', body: g }),
   verwijderGegevens: (deelnemerId: string) => call<{ ok: true }>(`/api/beheer/deelnemers/${deelnemerId}/gegevens`, { method: 'DELETE' }),
+  mailOpnieuw: (deelnemerId: string, soort: 'laatste' | 'bevestiging') =>
+    post<{ id: string; ok: boolean; melding: string; naam: string }>(`/api/beheer/deelnemers/${deelnemerId}/mail-opnieuw`, { soort }),
+  voorinschrijvingInfo: (deelnemerId: string) =>
+    call<{ beschikbaar: boolean; formulier?: string; ingediendOp?: string | null }>(`/api/beheer/voorinschrijvingen/deelnemers/${deelnemerId}`),
+  voorinschrijvingOpnieuw: (deelnemerId: string) => post<{ ok: boolean; melding: string }>(`/api/beheer/voorinschrijvingen/deelnemers/${deelnemerId}`),
   zetGeenMails: (deelnemerId: string, aan: boolean) => post<{ ok: true; geenMails: boolean }>(`/api/beheer/deelnemers/${deelnemerId}/geen-mails`, { aan }),
 
   csvUrl: (evenementId: string) => `${BASIS}/api/beheer/evenementen/${evenementId}/deelnemers.csv`,
@@ -306,6 +311,8 @@ export interface DeelnemerGegevens {
   geenMails: boolean;
   /** Evenement voor volwassenen: geen velden voor een ouder. */
   volwassene: boolean;
+  /** De laatste mail aan deze inschrijving (enkel soort, tijdstip, resultaat); opnieuw = opnieuw te sturen. */
+  laatsteMail: { type: string; naam: string; op: string; status: string; opnieuw: boolean } | null;
 }
 
 export interface BevestigingRij {

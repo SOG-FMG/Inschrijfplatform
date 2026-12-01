@@ -6,8 +6,8 @@ import { controleerToegang, type Gebruiker } from '../../kern/toegang';
 import { verstuur } from '../../mail';
 import type { Env } from '../../types';
 import { referentie } from './capaciteit';
-import { basisUrl, logMail } from './checkin';
-import { bevestigingsmail } from './mails';
+import { basisUrl, logMail, markeerQrGemaild } from './checkin';
+import { bevestigingsmail, overzichtsmail, wijzigingsmail } from './mails';
 import { mailGegevens } from './registratie';
 
 /**
@@ -63,38 +63,46 @@ export async function bevestigingenOverzicht(env: Env, g: Gebruiker, evenementId
 
 export type Uitslag = { id: string; ok: boolean; melding: string };
 
+/** Mails die het dashboard opnieuw kan sturen, met de actuele gegevens (de inhoud van een mail bewaren we niet). */
+export const OPNIEUW_TE_STUREN = ['bevestiging', 'wijziging', 'schoolwijziging', 'qrcode'] as const;
+export type OpnieuwSoort = (typeof OPNIEUW_TE_STUREN)[number];
+
+/**
+ * Eén mail opnieuw sturen aan één inschrijving, opgebouwd met de gegevens van nu. Bevestiging en wijziging
+ * bevatten een nieuwe persoonlijke link; de oude vervalt pas als de mail vertrokken is. Opt-out: niet versturen.
+ */
+export async function stuurMailOpnieuw(env: Env, evenementId: string, id: string, soort: OpnieuwSoort): Promise<Uitslag> {
+  const m = await mailGegevens(env, id);
+  // Zelfde melding voor een andere organisatie of een geannuleerde inschrijving: verraadt niets.
+  if (!m || m.evenementId !== evenementId) return { id, ok: false, melding: 'Niet gevonden of niet meer actief.' };
+  if (!(await deelnemerWilMails(env, id))) return { id, ok: false, melding: 'Niet verstuurd: dit e-mailadres wil geen mails meer (opt-out).' };
+  const checkin = { basisUrl: basisUrl(env), ...m.checkin };
+  const metLink = soort === 'bevestiging' || soort === 'wijziging';
+  const token = metLink ? nieuwToken() : null;
+  const beheerUrl = `${basisUrl(env)}/beheer/${token}`;
+  const mail =
+    soort === 'bevestiging' ? bevestigingsmail(m, m.email, m.voornaam, beheerUrl, checkin)
+    : soort === 'wijziging' ? wijzigingsmail({ ...m, aan: m.email, beheerUrl, checkin })
+    : overzichtsmail(soort, { ...m, aan: m.email, checkin });
+  try {
+    const status = await verstuur(env, { ...mail, evenementId });
+    await logMail(env, id, soort, status);
+    if (status !== 'verzonden') return { id, ok: false, melding: 'Niet verzonden: mails staan uit op deze installatie (MAIL_PROVIDER = "log").' };
+    if (token) await env.DB.prepare(`update deelnemers set beheer_token_hash = ? where deelnemer_id = ?`).bind(await sha256(token), id).run();
+    if (soort === 'qrcode' || soort === 'schoolwijziging') await markeerQrGemaild(env, id);
+    return { id, ok: true, melding: 'Verzonden.' };
+  } catch (e) {
+    const fout = String(e instanceof Error ? e.message : e).slice(0, 500);
+    await logMail(env, id, soort, 'mislukt', fout);
+    return { id, ok: false, melding: `Mislukt (${fout.slice(0, 120)}).` };
+  }
+}
+
 /** Stuurt de bevestiging opnieuw aan de gekozen inschrijvingen (max. BEVESTIGINGEN_PER_KEER), met een uitslag per persoon. */
 export async function stuurBevestigingenOpnieuw(env: Env, g: Gebruiker, evenementId: string, ids: string[], ip: string | null) {
   await controleerToegang(env, g, evenementId, true);
   const uitslagen: Uitslag[] = [];
-  for (const id of [...new Set(ids)]) {
-    const m = await mailGegevens(env, id);
-    // Zelfde melding voor een andere organisatie of een geannuleerde inschrijving: verraadt niets.
-    if (!m || m.evenementId !== evenementId) {
-      uitslagen.push({ id, ok: false, melding: 'Niet gevonden of niet meer actief.' });
-      continue;
-    }
-    if (!(await deelnemerWilMails(env, id))) {
-      uitslagen.push({ id, ok: false, melding: 'Niet verstuurd: dit e-mailadres wil geen mails meer (opt-out).' });
-      continue;
-    }
-    const token = nieuwToken();
-    const mail = bevestigingsmail(m, m.email, m.voornaam, `${basisUrl(env)}/beheer/${token}`, { basisUrl: basisUrl(env), ...m.checkin });
-    try {
-      const status = await verstuur(env, { ...mail, evenementId });
-      await logMail(env, id, 'bevestiging', status);
-      if (status === 'verzonden') {
-        await env.DB.prepare(`update deelnemers set beheer_token_hash = ? where deelnemer_id = ?`).bind(await sha256(token), id).run();
-        uitslagen.push({ id, ok: true, melding: 'Verzonden.' });
-      } else {
-        uitslagen.push({ id, ok: false, melding: 'Niet verzonden: mails staan uit op deze installatie (MAIL_PROVIDER = "log").' });
-      }
-    } catch (e) {
-      const fout = String(e instanceof Error ? e.message : e).slice(0, 500);
-      await logMail(env, id, 'bevestiging', 'mislukt', fout);
-      uitslagen.push({ id, ok: false, melding: `Mislukt (${fout.slice(0, 120)}).` });
-    }
-  }
+  for (const id of [...new Set(ids)]) uitslagen.push(await stuurMailOpnieuw(env, evenementId, id, 'bevestiging'));
   const verstuurd = uitslagen.filter((u) => u.ok).length;
   await audit(env, g, 'evenementen', evenementId, 'BEVESTIGINGEN_OPNIEUW', { gevraagd: uitslagen.length, verstuurd, mislukt: uitslagen.length - verstuurd }, ip).run();
   return { uitslagen };

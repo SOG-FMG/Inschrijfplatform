@@ -7,7 +7,7 @@ import { annulatieGegevens, annuleerViaToken, bevestigingOpnieuw, DubbeleInschri
 import { checkinUrl, leesVersie } from '../../kern/checkin';
 import { basisUrl, qrMailsTeVersturen, stuurEnLog, verstuurQrMails, verwittigNaWijzigingDoorSchool } from './checkin';
 import { verstuurHerinneringen } from './herinneringen';
-import { leesGegevens, verwijderGegevens, wijzigGegevens, zetGeenMails } from './gegevens';
+import { leesGegevens, mailOpnieuw, verwijderGegevens, wijzigGegevens, zetGeenMails } from './gegevens';
 import { BEVESTIGINGEN_PER_KEER, bevestigingenOverzicht, stuurBevestigingenOpnieuw } from './bevestigingen';
 import { AANWEZIGHEID_ROUTES } from './routes-aanwezigheid';
 import { INSCHRIJVINGEN_BRON, SESSIEGEVERS_BRON, UITNODIGINGEN_BRON } from './contactbronnen';
@@ -419,6 +419,16 @@ export default defineModule({
     },
     {
       methode: 'POST',
+      pad: '/deelnemers/:id:uuid/mail-opnieuw',
+      toegang: 'beheer',
+      async handler(ctx) {
+        const body = await ctx.leesJson(1024);
+        if (body?.soort !== 'laatste' && body?.soort !== 'bevestiging') throw new ValidatieFout({ soort: 'Ongeldige keuze.' });
+        return mailOpnieuw(ctx.env, ctx.gebruiker, ctx.params.id, body.soort, ctx.ip);
+      },
+    },
+    {
+      methode: 'POST',
       pad: '/deelnemers/:id:uuid/geen-mails',
       toegang: 'beheer',
       async handler(ctx) {
@@ -475,6 +485,7 @@ export default defineModule({
     VERPLICHT_TIJDSBLOK_ONTBREEKT: [400, 'Maak een keuze voor elk verplicht tijdsblok.'],
     DAGDEEL_VOLZET: [409, 'Dit moment is intussen volzet. Kies een ander moment.'],
     SESSIE_VOLZET: [409, 'Een gekozen onderdeel is intussen volzet. Kies een ander onderdeel.'],
+    MAIL_NIET_OPNIEUW: [409, 'Deze mail kan niet opnieuw verstuurd worden (een annulatie of herinnering). Stuur de bevestiging opnieuw.'],
     REGISTRATIE_NIET_GEVONDEN: [404, 'Deze inschrijving werd niet gevonden of is al geannuleerd.'],
     NIET_MEER_ANNULEERBAAR: [409, 'Deze inschrijving kan niet meer geannuleerd worden.'],
     NIET_MEER_WIJZIGBAAR: [409, 'Je keuzes kunnen niet meer gewijzigd worden. Neem contact op met de organisatie.'],

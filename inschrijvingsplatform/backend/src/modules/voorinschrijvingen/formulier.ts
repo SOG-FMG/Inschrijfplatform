@@ -1,8 +1,8 @@
-import { versleutel } from '../../crypto/versleuteling';
+import { ontsleutel, versleutel } from '../../crypto/versleuteling';
 import { audit } from '../../kern/audit';
-import { emailSleutel, koppelAanContact } from '../../kern/contacten';
+import { deelnemerWilMails, emailSleutel, koppelAanContact } from '../../kern/contacten';
 import { DbFout } from '../../kern/fouten';
-import type { Gebruiker } from '../../kern/toegang';
+import { controleerToegang, type Gebruiker } from '../../kern/toegang';
 import { esc, type SjabloonDefinitie, type Velden } from '../../kern/sjablonen';
 import { mailVolgensSjabloon, type Mail, verstuur } from '../../mail';
 import type { Env } from '../../types';
@@ -264,4 +264,65 @@ export async function wijzigFormulier(env: Env, g: Gebruiker, id: string, body: 
   ]).catch(slugFout);
   if (!r[0].meta.changes) throw new DbFout('FORMULIER_NIET_GEVONDEN');
   return { ok: true };
+}
+
+// ---------------------------------------------------------------------------
+// Bevestiging van de voorinschrijving opnieuw sturen (dashboard: Gegevens aanpassen bij een inschrijving)
+// ---------------------------------------------------------------------------
+
+/**
+ * De voorinschrijving (via een eigen formulier) van het kind van deze inschrijving: eerst een formulier van
+ * hetzelfde evenement, anders de laatste. Een import uit een bestand (Forms) heeft geen formulier en dus geen mail.
+ */
+async function voorinschrijvingVan(env: Env, g: Gebruiker, deelnemerId: string) {
+  const d = await env.DB.prepare(
+    `select deelnemer_id, evenement_id, persoon_id, email_enc, voornaam_enc, naam_enc, contact_voornaam_enc, status, geanonimiseerd_op
+     from deelnemers where deelnemer_id = ?`,
+  )
+    .bind(deelnemerId)
+    .first<Record<string, string | null>>();
+  if (!d) throw new DbFout('GEEN_TOEGANG');
+  await controleerToegang(env, g, d.evenement_id!, true);
+  if (!d.persoon_id || d.geanonimiseerd_op) return { d, v: null };
+  const v = await env.DB.prepare(
+    `select v.ingediend_op, vf.titel, vf.schooljaar, vf.slug, vf.contact_email, vf.evenement_id
+     from voorinschrijvingen v join voorinschrijvingen_formulieren vf on vf.import_id = v.import_id
+     where v.persoon_id = ? order by (vf.evenement_id = ?) desc, v.ingediend_op desc limit 1`,
+  )
+    .bind(d.persoon_id, d.evenement_id)
+    .first<{ ingediend_op: string | null; titel: string; schooljaar: string | null; slug: string; contact_email: string | null; evenement_id: string | null }>();
+  return { d, v };
+}
+
+/** Is er een voorinschrijving met een bevestigingsmail? (voor de knop in het dashboard) */
+export async function voorinschrijvingInfo(env: Env, g: Gebruiker, deelnemerId: string) {
+  const { v } = await voorinschrijvingVan(env, g, deelnemerId);
+  return v ? { beschikbaar: true, formulier: v.titel, ingediendOp: v.ingediend_op } : { beschikbaar: false };
+}
+
+/** De bevestiging van de voorinschrijving opnieuw sturen, naar het huidige adres van de inschrijving. */
+export async function stuurVoorinschrijvingOpnieuw(env: Env, g: Gebruiker, deelnemerId: string, ip: string | null) {
+  const { d, v } = await voorinschrijvingVan(env, g, deelnemerId);
+  if (!v) throw new DbFout('GEEN_VOORINSCHRIJVING');
+  if (!(await deelnemerWilMails(env, deelnemerId))) return { ok: false, melding: 'Niet verstuurd: dit e-mailadres wil geen mails meer (opt-out).' };
+  const o = (x: string | null) => ontsleutel(env, x);
+  const [email, voornaam, naam, ouder] = await Promise.all([o(d.email_enc), o(d.voornaam_enc), o(d.naam_enc), o(d.contact_voornaam_enc)]);
+  if (!email) throw new DbFout('GEEN_VOORINSCHRIJVING');
+  let ok = false;
+  let melding: string;
+  try {
+    const status = await verstuur(env, {
+      ...bevestigingsmail({
+        aan: email, ouder: ouder ?? '', kind: [voornaam, naam].filter(Boolean).join(' '), formulier: v.titel, schooljaar: v.schooljaar,
+        formulierUrl: `${env.PUBLIC_APP_URL.replace(/\/$/, '')}/voorinschrijven/${v.slug}`, contactEmail: v.contact_email,
+      }),
+      evenementId: v.evenement_id ?? d.evenement_id ?? undefined,
+    });
+    ok = status === 'verzonden';
+    melding = ok ? 'Verzonden.' : 'Niet verzonden: mails staan uit op deze installatie (MAIL_PROVIDER = "log").';
+  } catch (e) {
+    melding = `Mislukt (${String(e instanceof Error ? e.message : e).slice(0, 120)}).`;
+  }
+  await audit(env, g, 'deelnemers', deelnemerId, 'MAIL_OPNIEUW', { soort: 'voorinschrijving', ok }, ip).run();
+  return { ok, melding };
 }

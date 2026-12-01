@@ -1955,6 +1955,19 @@ describe('aanwezigheid op de dag zelf en sessiegevers', () => {
     expect(o.rechten.gegevens).toBe(true);
     expect(o.deelnemers.find((d: any) => d.id === P.id)).toMatchObject({ email: 'nieuw.adres@example.org', gemeente: 'Gentbrugge' });
 
+    // Mails opnieuw: de bevestiging (naar het nieuwe adres), daarna "laatste bericht" = weer de bevestiging.
+    await wacht();
+    mails = [];
+    const b = (await api('POST', `/api/beheer/deelnemers/${P.id}/mail-opnieuw`, { soort: 'bevestiging' })).data;
+    expect(b).toMatchObject({ ok: true, naam: 'Bevestiging van een inschrijving' });
+    expect(mails.map((m) => [m.type, m.aan])).toEqual([['bevestiging', 'nieuw.adres@example.org']]);
+    expect((await api('GET', pad)).data.laatsteMail).toMatchObject({ type: 'bevestiging', status: 'verzonden', opnieuw: true });
+    expect((await api('POST', `/api/beheer/deelnemers/${P.id}/mail-opnieuw`, { soort: 'laatste' })).data.ok).toBe(true);
+    expect(mails).toHaveLength(2);
+    // Geen voorinschrijving via een formulier voor dit kind: geen knop.
+    expect((await api('GET', `/api/beheer/voorinschrijvingen/deelnemers/${P.id}`)).data).toEqual({ beschikbaar: false });
+    expect((await api('POST', `/api/beheer/voorinschrijvingen/deelnemers/${P.id}`)).status).toBe(404);
+
     // Opt-out: geen schoolwijziging-mail en geen bevestiging opnieuw meer.
     expect((await api('POST', `/api/beheer/deelnemers/${P.id}/geen-mails`, { aan: true })).data).toEqual({ ok: true, geenMails: true });
     expect((await api('GET', pad)).data.geenMails).toBe(true);

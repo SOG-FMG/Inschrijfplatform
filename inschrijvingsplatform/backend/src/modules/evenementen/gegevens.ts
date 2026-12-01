@@ -6,7 +6,9 @@ import { controleerToegang, type Gebruiker } from '../../kern/toegang';
 import type { Env } from '../../types';
 import { valideerDeelnemerGegevens } from '../../validatie';
 import { evenementVanDeelnemer, schrijfUit } from './beheer';
+import { OPNIEUW_TE_STUREN, stuurMailOpnieuw, type OpnieuwSoort } from './bevestigingen';
 import { referentie } from './capaciteit';
+import { SJABLONEN } from './mails';
 
 /**
  * Gegevens van één inschrijving aanpassen vanuit het dashboard (Overzicht, Aanwezigheid): de gegevens zelf,
@@ -34,6 +36,27 @@ async function rij(env: Env, g: Gebruiker, deelnemerId: string) {
   return { evenementId, r };
 }
 
+/** Naam van een mail zoals bij Mailteksten (bv. "Bevestiging van een inschrijving"). */
+const mailNaam = (type: string) => SJABLONEN.find((x) => x.sleutel === type)?.naam ?? type;
+
+/** De laatste mail aan deze inschrijving (enkel type, tijdstip en resultaat: de inhoud bewaren we niet). */
+async function laatsteMail(env: Env, deelnemerId: string, actief: boolean) {
+  const m = await env.DB.prepare(
+    `select type, status, created_at from mail_berichten where deelnemer_id = ? and type <> 'test' order by created_at desc limit 1`,
+  )
+    .bind(deelnemerId)
+    .first<{ type: string; status: string; created_at: string }>();
+  if (!m) return null;
+  return {
+    type: m.type,
+    naam: mailNaam(m.type),
+    op: m.created_at,
+    status: m.status,
+    /** Kan het dashboard deze mail opnieuw opbouwen? (een annulatie of herinnering niet) */
+    opnieuw: actief && (OPNIEUW_TE_STUREN as readonly string[]).includes(m.type),
+  };
+}
+
 /** Alle gegevens van één inschrijving, ontsleuteld. */
 export async function leesGegevens(env: Env, g: Gebruiker, deelnemerId: string) {
   const { r } = await rij(env, g, deelnemerId);
@@ -51,7 +74,22 @@ export async function leesGegevens(env: Env, g: Gebruiker, deelnemerId: string) 
     /** Opt-out van het e-mailadres (geldt voor alle evenementen). */
     geenMails: !!r.geen_mails_op,
     volwassene: r.deelnemer_type === 'volwassene',
+    laatsteMail: r.geanonimiseerd_op ? null : await laatsteMail(env, deelnemerId, r.status === 'actief'),
   };
+}
+
+/** Mail opnieuw sturen vanuit Gegevens aanpassen: de laatste mail, of de bevestiging van de inschrijving. */
+export async function mailOpnieuw(env: Env, g: Gebruiker, deelnemerId: string, keuze: 'laatste' | 'bevestiging', ip: string | null) {
+  const { evenementId, r } = await rij(env, g, deelnemerId);
+  let soort: OpnieuwSoort = 'bevestiging';
+  if (keuze === 'laatste') {
+    const l = await laatsteMail(env, deelnemerId, r.status === 'actief');
+    if (!l?.opnieuw) throw new DbFout('MAIL_NIET_OPNIEUW');
+    soort = l.type as OpnieuwSoort;
+  }
+  const uitslag = await stuurMailOpnieuw(env, evenementId, deelnemerId, soort);
+  await audit(env, g, 'deelnemers', deelnemerId, 'MAIL_OPNIEUW', { soort, ok: uitslag.ok }, ip).run();
+  return { ...uitslag, naam: mailNaam(soort) };
 }
 
 /** Gegevens bewaren. Een ander e-mailadres koppelt de inschrijving aan het contact van dat adres. */

@@ -2,7 +2,7 @@ import { botcontroleMislukt, controleerTurnstile, json, teSnel, teVeelAanvragen 
 import { defineModule } from '../../kern/module';
 import { anonimiseer, controleerPersonen, importeer, importen, koppelBestaandeRijen, koppelEvenement, statistieken, uitnodigingOverzicht, verstuurUitnodigingen, verwijder } from './db';
 import { VOORINSCHRIJVINGEN_BRON } from './contactbronnen';
-import { bewaarVoorinschrijving, formulieren, maakFormulier, publiekFormulier, SJABLONEN, wijzigFormulier } from './formulier';
+import { bewaarVoorinschrijving, formulieren, maakFormulier, publiekFormulier, SJABLONEN, stuurVoorinschrijvingOpnieuw, voorinschrijvingInfo, wijzigFormulier } from './formulier';
 
 /**
  * Voorinschrijvingen uit een extern bestand (bv. een export van Microsoft Forms) importeren, voor statistieken
@@ -42,6 +42,19 @@ export default defineModule({
       },
     },
     // ---- formulieren beheren ----
+    // Bevestiging van de voorinschrijving opnieuw sturen, vanuit Gegevens aanpassen bij een inschrijving
+    {
+      methode: 'GET',
+      pad: '/voorinschrijvingen/deelnemers/:id:uuid',
+      toegang: 'beheer',
+      handler: ({ env, gebruiker, params }) => voorinschrijvingInfo(env, gebruiker, params.id),
+    },
+    {
+      methode: 'POST',
+      pad: '/voorinschrijvingen/deelnemers/:id:uuid',
+      toegang: 'beheer',
+      handler: ({ env, gebruiker, params, ip }) => stuurVoorinschrijvingOpnieuw(env, gebruiker, params.id, ip),
+    },
     {
       methode: 'GET',
       pad: '/voorinschrijvingen/formulieren',
@@ -134,6 +147,7 @@ export default defineModule({
     IMPORT_NIET_GEVONDEN: [404, 'Deze import bestaat niet (meer).'],
     FORMULIER_NIET_GEVONDEN: [404, 'Dit formulier bestaat niet (meer).'],
     FORMULIER_GESLOTEN: [409, 'Dit formulier is gesloten.'],
+    GEEN_VOORINSCHRIJVING: [404, 'Voor dit kind is er geen voorinschrijving via een formulier (een import uit een bestand kreeg geen mail).'],
   },
 
   taken: [{ naam: 'bestaande voorinschrijvingen aan contacten koppelen', uitvoeren: (env) => koppelBestaandeRijen(env) }],
