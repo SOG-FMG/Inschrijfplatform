@@ -35,7 +35,7 @@ export function Bevestigingen({ evenementId, titel, onSluit }: { evenementId: st
         setRijen(r.deelnemers);
         setPerKeer(r.perKeer);
         // Standaard staan de mislukte al aangevinkt: dat is meestal wat je wil versturen.
-        setGekozen(new Set(r.deelnemers.filter((d) => d.stand === 'mislukt').map((d) => d.id)));
+        setGekozen(new Set(r.deelnemers.filter((d) => d.stand === 'mislukt' && !d.geenMails).map((d) => d.id)));
       })
       .catch((e) => setFout(foutTekst(e)));
   }, [evenementId]);
@@ -177,6 +177,7 @@ export function Bevestigingen({ evenementId, titel, onSluit }: { evenementId: st
                         <td>
                           <span className={r.stand === 'verzonden' ? 'd-ok' : r.stand === 'mislukt' ? 'd-nee' : 'd-klein'}>{STAND[r.stand]}</span>
                           {r.laatsteMailOp && <div className="d-klein">{datumTijd(r.laatsteMailOp)}</div>}
+                          {r.geenMails && <div className="d-klein d-nee">Opt-out: geen mails</div>}
                         </td>
                         <td>{u ? <span className={u.ok ? 'd-ok' : 'd-nee'}>{u.melding}</span> : <span className="d-klein">—</span>}</td>
                       </tr>

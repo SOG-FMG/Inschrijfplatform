@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { historiekApi, type EvenementOverzichtData, type OverzichtInschrijving, type Profiel } from '../services/beheerApi';
+import { LesjeKiezer } from '../components/LesjeKiezer';
 import { download, maakXlsx } from './excel';
+import { PersoonGegevens } from './PersoonGegevens';
 import { datum, datumTijd, foutTekst, Link, Melding, Venster } from './ui';
 
 /**
@@ -27,6 +29,9 @@ const GEEN_FILTER: Filters = { zoek: '', school: '', leerjaar: '', moment: '', l
 /** Een tabel: kolomkoppen, rijen, en per rij (optioneel) de persoon voor de historiek bij de naam in kolom 0. */
 interface Tabel { kop: string[]; rijen: (string | number)[][]; personen?: (string | null)[]; getal?: number[] }
 
+/** Waarop "Zoeken" werkt: kind, ouder, e-mailadres, gemeente en school. */
+const zoektekst = (i: OverzichtInschrijving) => [i.voornaam, i.naam, i.ouderNaam, i.email, i.gemeente, i.school].filter(Boolean).join(' ').toLowerCase();
+
 const volledig = (i: { voornaam: string | null; naam: string | null }) => [i.voornaam, i.naam].filter(Boolean).join(' ') || '(zonder naam)';
 const momentLabel = (m: OverzichtInschrijving['momenten'][number]) => `${m.dag} ${m.dagdeel.toLowerCase()}`;
 const uniek = (l: (string | null | undefined)[]) => [...new Set(l.filter((x): x is string => !!x))].sort((a, b) => a.localeCompare(b, 'nl'));
@@ -36,6 +41,8 @@ export function EvenementOverzicht({ evenementId, profiel }: { evenementId: stri
   const [fout, setFout] = useState<string | null>(null);
   const [rapport, setRapport] = useState<Rapport>('inschrijvingen');
   const [f, setF] = useState<Filters>(GEEN_FILTER);
+  const [gegevens, setGegevens] = useState<OverzichtInschrijving | null>(null);
+  const [kiezen, setKiezen] = useState<OverzichtInschrijving | null>(null);
   const ev = profiel.evenementen.find((e) => e.id === evenementId);
 
   const laad = useCallback(() => {
@@ -62,7 +69,7 @@ export function EvenementOverzicht({ evenementId, profiel }: { evenementId: stri
     const z = f.zoek.trim().toLowerCase();
     return data.inschrijvingen.filter((i) =>
       (f.status === 'alle' || i.status === f.status) &&
-      (!z || volledig(i).toLowerCase().includes(z)) &&
+      (!z || zoektekst(i).includes(z)) &&
       (!f.school || i.school === f.school) &&
       (!f.leerjaar || i.leerjaar === f.leerjaar) &&
       (!f.moment || i.momenten.some((m) => m.id === f.moment)) &&
@@ -130,7 +137,7 @@ export function EvenementOverzicht({ evenementId, profiel }: { evenementId: stri
 
       {rapport !== 'dubbels' && (
         <div className="d-werkbalk">
-          <input type="search" placeholder="Zoeken op naam…" aria-label="Zoeken op naam" value={f.zoek} onChange={(e) => zet({ zoek: e.target.value })} />
+          <input type="search" placeholder="Zoeken op kind, ouder, e-mail, gemeente of school…" aria-label="Zoeken" value={f.zoek} onChange={(e) => zet({ zoek: e.target.value })} />
           <Kies label="School" waarde={f.school} opties={opties.scholen} onKies={(school) => zet({ school })} />
           <Kies label="Leerjaar" waarde={f.leerjaar} opties={opties.leerjaren} onKies={(leerjaar) => zet({ leerjaar })} />
           <Kies label="Moment" waarde={f.moment} opties={opties.momenten} onKies={(moment) => zet({ moment })} />
@@ -150,6 +157,11 @@ export function EvenementOverzicht({ evenementId, profiel }: { evenementId: stri
         </div>
       )}
 
+      {/* Bij een zoekterm: de gevonden personen, met hun gegevens en keuzes om aan te passen. */}
+      {rapport !== 'dubbels' && f.zoek.trim().length >= 2 && (
+        <Personen lijst={ins} profiel={profiel} onGegevens={setGegevens} onKeuze={setKiezen} />
+      )}
+
       {rapport === 'dubbels' ? (
         <Dubbels data={data} naVerandering={laad} />
       ) : tabel && (
@@ -158,7 +170,54 @@ export function EvenementOverzicht({ evenementId, profiel }: { evenementId: stri
           <TabelWeergave tabel={tabel} data={data} evenementId={evenementId} balk={rapport === 'tijdlijn' ? 2 : rapport === 'scholen' || rapport === 'leerjaren' ? 2 : rapport === 'lesjes' ? 3 : undefined} />
         </>
       )}
+
+      {gegevens && <PersoonGegevens deelnemerId={gegevens.id} onSluit={() => setGegevens(null)} naVerandering={laad} />}
+      {kiezen && (
+        <LesjeKiezer deelnemerId={kiezen.id} naam={volledig(kiezen)} overboeken={profiel.rechten.includes('evenementen.overboeken')}
+          onSluit={() => setKiezen(null)} onGekozen={() => { setKiezen(null); laad(); }} />
+      )}
     </>
+  );
+}
+
+/** Hoogstens zoveel gevonden personen tegelijk; typ verder om te verfijnen. */
+const MAX_PERSONEN = 50;
+
+/** Gevonden personen (bij een zoekterm), met de knoppen Gegevens aanpassen en Keuze aanpassen. */
+function Personen({ lijst, profiel, onGegevens, onKeuze }: {
+  lijst: OverzichtInschrijving[]; profiel: Profiel; onGegevens: (i: OverzichtInschrijving) => void; onKeuze: (i: OverzichtInschrijving) => void;
+}) {
+  // Aanpassen vraagt schrijfrechten op het evenement (het onthaal niet); de API controleert dat ook.
+  const magGegevens = profiel.rol !== 'onthaal';
+  const magKeuze = profiel.rechten.includes('evenementen.lesje_wijzigen');
+  return (
+    <section className="d-kaart">
+      <h2>Gevonden personen <span className="d-klein">({lijst.length}{lijst.length > MAX_PERSONEN ? `, eerste ${MAX_PERSONEN} getoond` : ''})</span></h2>
+      {lijst.length === 0 ? <p className="d-klein">Niemand gevonden.</p> : (
+        <div className="d-tabelvak">
+          <table className="d-tabel d-tabel--compact">
+            <thead><tr><th>Kind</th><th>Ouder</th><th>E-mailadres</th><th>Gemeente</th><th>School</th><th>Moment</th><th>Status</th><th>Acties</th></tr></thead>
+            <tbody>
+              {lijst.slice(0, MAX_PERSONEN).map((i) => (
+                <tr key={i.id}>
+                  <td><strong>{volledig(i)}</strong></td>
+                  <td>{i.ouderNaam ?? ''}</td>
+                  <td>{i.email ?? ''}</td>
+                  <td>{i.gemeente ?? ''}</td>
+                  <td>{i.school}<div className="d-klein">{i.leerjaar}</div></td>
+                  <td>{i.momenten.map((m) => <div key={m.id}>{momentLabel(m)}</div>)}</td>
+                  <td>{i.status === 'actief' ? 'Actief' : <span className="d-nee">Geannuleerd</span>}</td>
+                  <td className="d-acties">
+                    {magGegevens && i.voornaam !== null && <button type="button" className="d-link" onClick={() => onGegevens(i)}>Gegevens aanpassen</button>}
+                    {magKeuze && i.status === 'actief' && <button type="button" className="d-link" onClick={() => onKeuze(i)}>Keuze aanpassen</button>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
   );
 }
 

@@ -1,4 +1,5 @@
 import { audit } from '../../kern/audit';
+import { deelnemerWilMails, wilMails } from '../../kern/contacten';
 import { controleerToegang, type Gebruiker } from '../../kern/toegang';
 import type { PubliekCtx } from '../../kern/module';
 import { type Mail, verstuur } from '../../mail';
@@ -27,7 +28,7 @@ export const markeerQrGemaild = (env: Env, deelnemerId: string) =>
   env.DB.prepare(`update deelnemers set checkin_gemaild_op = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') where deelnemer_id = ?`).bind(deelnemerId).run();
 
 const zonderQr = `from deelnemers where evenement_id = ? and status = 'actief' and geanonimiseerd_op is null
-  and email_enc is not null and checkin_gemaild_op is null`;
+  and email_enc is not null and checkin_gemaild_op is null and ${wilMails('deelnemers')}`;
 
 /** Hoeveel actieve inschrijvingen nog nooit een mail met QR-code kregen. */
 export async function qrMailsTeVersturen(env: Env, g: Gebruiker, evenementId: string) {
@@ -83,7 +84,8 @@ export function stuurEnLog(env: Env, ctx: PubliekCtx, deelnemerId: string, mail:
 /** Na een wijziging door de school: mail met het nieuwe overzicht en een nieuwe QR-code. */
 export async function verwittigNaWijzigingDoorSchool(env: Env, ctx: PubliekCtx, deelnemerId: string) {
   const m = await mailGegevens(env, deelnemerId);
-  if (!m) return;
+  // Opt-out: een wijziging door de school is geen eigen actie van de ouder, dus geen mail.
+  if (!m || !(await deelnemerWilMails(env, deelnemerId))) return;
   stuurEnLog(env, ctx, deelnemerId, overzichtsmail('schoolwijziging', { ...m, aan: m.email, checkin: { basisUrl: basisUrl(env), ...m.checkin } }), true);
 }
 

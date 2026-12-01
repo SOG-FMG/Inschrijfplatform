@@ -270,6 +270,13 @@ export const beheerApi = {
     call<{ ok: true; afmetingen: { breedte: number; hoogte: number } }>(`/api/beheer/mailsjablonen/opmaak/${plaats}`, { method: 'POST', ruw: { data: bestand, type: bestand.type } }),
   verwijderBanner: (plaats: 'kop' | 'voet') => call<{ ok: true }>(`/api/beheer/mailsjablonen/opmaak/${plaats}`, { method: 'DELETE' }),
 
+  // gegevens van één inschrijving (Overzicht, Aanwezigheid)
+  gegevens: (deelnemerId: string) => call<DeelnemerGegevens>(`/api/beheer/deelnemers/${deelnemerId}/gegevens`),
+  wijzigGegevens: (deelnemerId: string, g: Partial<DeelnemerGegevens>) =>
+    call<{ ok: true; gewijzigd: string[] }>(`/api/beheer/deelnemers/${deelnemerId}/gegevens`, { method: 'PATCH', body: g }),
+  verwijderGegevens: (deelnemerId: string) => call<{ ok: true }>(`/api/beheer/deelnemers/${deelnemerId}/gegevens`, { method: 'DELETE' }),
+  zetGeenMails: (deelnemerId: string, aan: boolean) => post<{ ok: true; geenMails: boolean }>(`/api/beheer/deelnemers/${deelnemerId}/geen-mails`, { aan }),
+
   csvUrl: (evenementId: string) => `${BASIS}/api/beheer/evenementen/${evenementId}/deelnemers.csv`,
 
   // bevestiging opnieuw sturen
@@ -277,6 +284,29 @@ export const beheerApi = {
   stuurBevestigingen: (evenementId: string, ids: string[]) =>
     post<{ uitslagen: { id: string; ok: boolean; melding: string }[] }>(`/api/beheer/evenementen/${evenementId}/bevestigingen`, { ids }),
 };
+
+export interface DeelnemerGegevens {
+  id: string;
+  referentie: string;
+  voornaam: string;
+  naam: string;
+  email: string;
+  contactVoornaam: string;
+  contactNaam: string;
+  telefoon: string;
+  schoolId: string;
+  schoolAndere: string;
+  gemeente: string;
+  leerjaar: string;
+  functie: string;
+  opmerkingen: string;
+  status: 'actief' | 'geannuleerd';
+  geanonimiseerd: boolean;
+  /** Opt-out van het e-mailadres: geen uitnodigingen, herinneringen of andere mails zonder eigen actie. */
+  geenMails: boolean;
+  /** Evenement voor volwassenen: geen velden voor een ouder. */
+  volwassene: boolean;
+}
 
 export interface BevestigingRij {
   id: string;
@@ -288,6 +318,8 @@ export interface BevestigingRij {
   /** De laatste mail aan deze inschrijving: verzonden, mislukt, of geen mail geregistreerd. */
   stand: 'verzonden' | 'mislukt' | 'onbekend';
   laatsteMailOp: string | null;
+  /** Opt-out van het e-mailadres: wordt niet verstuurd. */
+  geenMails: boolean;
 }
 
 export type InstellingSoort = 'evenement' | 'doelgroep' | 'dag' | 'dagdeel' | 'tijdsblok' | 'sessie' | 'locatie';
@@ -524,6 +556,9 @@ export interface OverzichtInschrijving {
   naam: string | null;
   email: string | null;
   ouder: string | null;
+  /** Voor- en achternaam van de ouder. */
+  ouderNaam: string | null;
+  gemeente: string | null;
   ingeschrevenOp: string;
   status: 'actief' | 'geannuleerd';
   school: string;

@@ -28,6 +28,11 @@ export interface OverzichtDeelnemer {
   naam: string;
   school: string;
   leerjaar: string;
+  gemeente: string;
+  /** Ouder en e-mailadres: enkel ingevuld voor wie de gegevens mag aanpassen (rechten.gegevens). */
+  ouder: string;
+  email: string;
+  dagId: string;
   dagdeelId: string;
   aanwezig: boolean;
   op: string | null;
@@ -56,9 +61,11 @@ export interface AanwezigheidOverzicht {
   evenement: string;
   dagen: { id: string; naam: string; datum: string }[];
   dag: { id: string; naam: string; datum: string } | null;
-  dagdelen: { id: string; naam: string; startUur: string; eindUur: string; totaal: number; aanwezig: number }[];
+  /** Alle momenten van alle dagen (dagId); de frontend toont die van de gekozen dag, of alle. */
+  dagdelen: { id: string; dagId: string; naam: string; startUur: string; eindUur: string; totaal: number; aanwezig: number }[];
+  /** Alle dagen; één rij per moment. */
   deelnemers: OverzichtDeelnemer[];
-  rechten?: { lesjeWijzigen: boolean; overboeken: boolean; inchecken: boolean };
+  rechten?: { lesjeWijzigen: boolean; overboeken: boolean; inchecken: boolean; gegevens?: boolean };
 }
 
 export interface LesOptie {

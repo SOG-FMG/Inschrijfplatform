@@ -6,7 +6,7 @@ import { vraagTekst, zoekDubbels } from './EvenementOverzicht';
 let n = 0;
 const ins = (w: Partial<OverzichtInschrijving>): OverzichtInschrijving => ({
   id: `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`, persoonId: null, contactId: null, voornaam: 'Kim', naam: 'Proef', email: 'a@example.org',
-  ouder: 'Ouder', ingeschrevenOp: '2026-01-01T10:00:00Z', status: 'actief', school: 'S', leerjaar: '6de leerjaar', doelgroep: 'A-stroom',
+  ouder: 'Ouder', ouderNaam: 'Ouder Proef', gemeente: 'Gent', ingeschrevenOp: '2026-01-01T10:00:00Z', status: 'actief', school: 'S', leerjaar: '6de leerjaar', doelgroep: 'A-stroom',
   momenten: [{ id: 'vm', dag: 'Zaterdag 24 januari', datum: '2026-01-24', dagdeel: 'Voormiddag', aanwezig: false }], lesjes: [], voorinschrijving: false, ...w,
 });
 

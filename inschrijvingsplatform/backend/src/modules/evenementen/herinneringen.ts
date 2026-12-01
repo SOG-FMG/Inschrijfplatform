@@ -1,4 +1,5 @@
 import { verstuur } from '../../mail';
+import { wilMails } from '../../kern/contacten';
 import type { Env } from '../../types';
 import { vandaag } from './capaciteit';
 import { basisUrl } from './checkin';
@@ -34,7 +35,7 @@ export async function verstuurHerinneringen(env: Env, max = PER_RUN) {
        and d.status = 'actief' and d.datum >= ?2
        and e.status = 'gepubliceerd'
        and i.sessie_id is null and i.status <> 'geannuleerd'
-       and dn.status = 'actief' and dn.komt_niet = 0 and dn.geanonimiseerd_op is null
+       and dn.status = 'actief' and dn.komt_niet = 0 and dn.geanonimiseerd_op is null and ${wilMails('dn')}
        and not exists (select 1 from herinneringen h where h.deelnemer_id = i.deelnemer_id and h.dag_id = i.dag_id)
      limit ?3`,
   )

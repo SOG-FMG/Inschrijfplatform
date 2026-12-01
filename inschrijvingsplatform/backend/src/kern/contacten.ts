@@ -12,6 +12,20 @@ import type { Module } from './module';
  *   andere naam                                                      → nieuwe persoon bij hetzelfde contact
  */
 
+/**
+ * Opt-out (contacten.geen_mails_op): SQL-voorwaarde "dit contact wil nog mails", voor een tabel met kolom
+ * contact_id. Gebruik in elke query die mails in bulk of zonder eigen actie verstuurt (uitnodigingen,
+ * herinneringen, QR-mails, bevestigingen opnieuw, wijziging door de school).
+ */
+export const wilMails = (alias: string) =>
+  `not exists (select 1 from contacten gm where gm.contact_id = ${alias}.contact_id and gm.geen_mails_op is not null)`;
+
+/** Wil de contactpersoon van deze inschrijving nog mails? (false bij opt-out) */
+export async function deelnemerWilMails(env: Env, deelnemerId: string): Promise<boolean> {
+  const r = await env.DB.prepare(`select 1 as x from deelnemers d where d.deelnemer_id = ? and ${wilMails('d')}`).bind(deelnemerId).first();
+  return !!r;
+}
+
 /** "Robin  Verlet", "verlet robin", "Verlet, Robin" → "robin verlet". */
 export function normaliseerNaam(...delen: (string | null | undefined)[]): string {
   return delen

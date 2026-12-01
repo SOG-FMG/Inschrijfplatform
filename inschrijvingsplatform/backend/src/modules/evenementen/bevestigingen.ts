@@ -1,5 +1,6 @@
 import { ontsleutel, sha256 } from '../../crypto/versleuteling';
 import { audit } from '../../kern/audit';
+import { deelnemerWilMails, wilMails } from '../../kern/contacten';
 import { nieuwToken } from '../../kern/http';
 import { controleerToegang, type Gebruiker } from '../../kern/toegang';
 import { verstuur } from '../../mail';
@@ -28,13 +29,14 @@ export async function bevestigingenOverzicht(env: Env, g: Gebruiker, evenementId
   const { results } = await env.DB.prepare(
     `select dn.deelnemer_id, dn.voornaam_enc, dn.naam_enc, dn.email_enc, dn.created_at,
             (select max(m.created_at) from mail_berichten m where m.deelnemer_id = dn.deelnemer_id and m.status = 'verzonden') as verzonden_op,
-            (select max(m.created_at) from mail_berichten m where m.deelnemer_id = dn.deelnemer_id and m.status = 'mislukt') as mislukt_op
+            (select max(m.created_at) from mail_berichten m where m.deelnemer_id = dn.deelnemer_id and m.status = 'mislukt') as mislukt_op,
+            (not ${wilMails('dn')}) as geen_mails
      from deelnemers dn
      where dn.evenement_id = ? and dn.status = 'actief' and dn.geanonimiseerd_op is null and dn.email_enc is not null
      order by dn.created_at`,
   )
     .bind(evenementId)
-    .all<{ deelnemer_id: string; voornaam_enc: string | null; naam_enc: string | null; email_enc: string; created_at: string; verzonden_op: string | null; mislukt_op: string | null }>();
+    .all<{ deelnemer_id: string; voornaam_enc: string | null; naam_enc: string | null; email_enc: string; created_at: string; verzonden_op: string | null; mislukt_op: string | null; geen_mails: number }>();
 
   const deelnemers = await Promise.all(
     results.map(async (r) => {
@@ -51,6 +53,8 @@ export async function bevestigingenOverzicht(env: Env, g: Gebruiker, evenementId
         ingeschrevenOp: r.created_at,
         stand,
         laatsteMailOp: stand === 'mislukt' ? r.mislukt_op : r.verzonden_op,
+        /** Opt-out: dit adres wil geen mails meer; versturen wordt overgeslagen. */
+        geenMails: r.geen_mails === 1,
       };
     }),
   );
@@ -68,6 +72,10 @@ export async function stuurBevestigingenOpnieuw(env: Env, g: Gebruiker, evenemen
     // Zelfde melding voor een andere organisatie of een geannuleerde inschrijving: verraadt niets.
     if (!m || m.evenementId !== evenementId) {
       uitslagen.push({ id, ok: false, melding: 'Niet gevonden of niet meer actief.' });
+      continue;
+    }
+    if (!(await deelnemerWilMails(env, id))) {
+      uitslagen.push({ id, ok: false, melding: 'Niet verstuurd: dit e-mailadres wil geen mails meer (opt-out).' });
       continue;
     }
     const token = nieuwToken();

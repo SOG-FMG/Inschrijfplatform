@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useState, type ReactNode } from 'react';
 import { isDemo } from '../services/api';
 import { beheerApi, type Profiel } from '../services/beheerApi';
 import { isModuleActief, useInstallatie } from '../services/installatie';
 import { Aanmelden, Activeren, WachtwoordInstellen } from './Aanmelden';
 import './dashboard.css';
+import { evenementLinks, evenementUitPad, isHuidig } from './evenementMenu';
 import { helpUrl } from './help/handleidingen';
 import { DASHBOARD_MODULES } from './modules';
 import { Link, Melding, ROLNAAM, usePad } from './ui';
@@ -68,6 +69,8 @@ export function Dashboard() {
   // Menu en pagina's van de actieve modules (zie modules.tsx).
   const modules = DASHBOARD_MODULES.filter((m) => isModuleActief(installatie, m.id));
   const menu = modules.flatMap((m) => m.menu ?? []).filter((i) => mag(i.recht)).sort((a, b) => a.volgorde - b.volgorde);
+  const gekozenId = evenementUitPad(pad);
+  const gekozen = gekozenId ? profiel.evenementen.find((e) => e.id === gekozenId) ?? null : null;
   let inhoud: ReactNode = <Melding soort="fout">Deze pagina bestaat niet.</Melding>;
   for (const pagina of modules.flatMap((m) => m.paginas)) {
     const m = pad.match(pagina.patroon);
@@ -86,7 +89,20 @@ export function Dashboard() {
         </Link>
         <nav aria-label="Beheer">
           {menu.map((i) => (
-            <Link key={i.href} href={i.href} className={i.actief(pad) ? 'actief' : undefined}>{i.label}</Link>
+            <Fragment key={i.href}>
+              <Link href={i.href} className={i.actief(pad) ? 'actief' : undefined}>{i.label}</Link>
+              {/* Onder Evenementen: het gekozen evenement met zijn pagina's (dezelfde links als in de lijst). */}
+              {i.href === '/dashboard' && gekozen && (
+                <div className="dash__sub" aria-label={gekozen.titel}>
+                  <span className="dash__subtitel">{gekozen.titel}</span>
+                  {evenementLinks(gekozen, profiel, installatie).map((l) =>
+                    l.soort === 'pagina'
+                      ? <Link key={l.href} href={l.href} className={isHuidig(l, pad) ? 'actief' : undefined}>{l.label}</Link>
+                      : <a key={l.href} href={l.href} {...(l.soort === 'download' ? { download: true } : { target: '_blank', rel: 'noreferrer' })}>{l.label}</a>,
+                  )}
+                </div>
+              )}
+            </Fragment>
           ))}
         </nav>
         {/* Opent de handleiding bij de stap over deze pagina, in een nieuw tabblad (de pagina zelf blijft open). */}

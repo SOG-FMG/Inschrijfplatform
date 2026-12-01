@@ -44,7 +44,7 @@ export async function overzicht(env: Env, g: Gebruiker, evenementId: string, ip:
     db.prepare(
       `select d.deelnemer_id, d.persoon_id, d.contact_id, d.voornaam_enc, d.naam_enc, d.created_at, d.leerjaar, d.status, d.geanonimiseerd_op,
               d.school_id, coalesce(s.naam || coalesce(' (' || s.gemeente || ')', ''), '') as school, d.school_andere_enc, gr.naam as doelgroep,
-              d.email_enc, d.contact_voornaam_enc
+              d.email_enc, d.contact_voornaam_enc, d.contact_naam_enc, d.gemeente
        from deelnemers d left join scholen s on s.school_id = d.school_id left join doelgroepen gr on gr.doelgroep_id = d.doelgroep_id
        where d.evenement_id = ?`,
     ).bind(evenementId),
@@ -81,6 +81,9 @@ export async function overzicht(env: Env, g: Gebruiker, evenementId: string, ip:
         naam: d.geanonimiseerd_op ? '(geanonimiseerd)' : await ontsleutel(env, d.naam_enc),
         email: d.geanonimiseerd_op ? null : await ontsleutel(env, d.email_enc),
         ouder: d.geanonimiseerd_op ? null : await ontsleutel(env, d.contact_voornaam_enc),
+        /** Voor- en achternaam van de ouder (zoeken in Overzicht). */
+        ouderNaam: d.geanonimiseerd_op ? null : [await ontsleutel(env, d.contact_voornaam_enc), await ontsleutel(env, d.contact_naam_enc)].filter(Boolean).join(' ') || null,
+        gemeente: d.gemeente as string | null,
         ingeschrevenOp: d.created_at as string,
         status: d.status as string,
         school: (d.school || (await ontsleutel(env, d.school_andere_enc)) || '') as string,

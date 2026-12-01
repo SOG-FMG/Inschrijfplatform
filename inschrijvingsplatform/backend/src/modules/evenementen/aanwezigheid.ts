@@ -194,39 +194,54 @@ export async function overzicht(env: Env, g: Gebruiker, evenementId: string, dag
   const dag = dagen.find((d) => d.id === dagId) ?? dagen.find((d) => d.datum === vandaag()) ?? dagen.find((d) => d.datum > vandaag()) ?? dagen[dagen.length - 1];
   if (!ev || !dag) return { evenement: ev?.titel ?? '', dagen, dag: null, dagdelen: [], deelnemers: [] };
 
+  // Alle dagen in één keer: zoeken gaat over alle dagen, en "Alle dagen" is een weergave. De frontend toont
+  // standaard de gekozen dag (`dag`). E-mailadres en ouder enkel voor wie de gegevens mag aanpassen.
+  const magBeheren = await controleerToegang(env, g, evenementId, true).then(() => true, () => false);
   const [dagdelen, rijen, lesjes] = await db.batch<any>([
-    db.prepare(`select dagdeel_id as id, naam, start_uur as startUur, eind_uur as eindUur from dagdelen where dag_id = ? and status = 'actief' order by start_uur`).bind(dag.id),
     db.prepare(
-      `select i.deelnemer_id, i.dagdeel_id, i.aanwezig, i.checkin_datum, i.aanmeld_via, dn.voornaam_enc, dn.naam_enc, dn.leerjaar, dn.komt_niet,
-              dn.checkin_token is not null as heeft_qr, coalesce(sc.naam, '') as school, dn.school_andere_enc
+      `select dd.dagdeel_id as id, dd.dag_id as dagId, dd.naam, dd.start_uur as startUur, dd.eind_uur as eindUur
+       from dagdelen dd join evenement_dagen d on d.dag_id = dd.dag_id
+       where d.evenement_id = ? and d.status = 'actief' and dd.status = 'actief' order by d.datum, dd.start_uur`,
+    ).bind(evenementId),
+    db.prepare(
+      `select i.deelnemer_id, i.dag_id, i.dagdeel_id, i.aanwezig, i.checkin_datum, i.aanmeld_via, dn.voornaam_enc, dn.naam_enc, dn.leerjaar, dn.komt_niet,
+              dn.checkin_token is not null as heeft_qr, coalesce(sc.naam, '') as school, dn.school_andere_enc, dn.gemeente,
+              dn.email_enc, dn.contact_voornaam_enc, dn.contact_naam_enc
        from inschrijvingen i join deelnemers dn on dn.deelnemer_id = i.deelnemer_id left join scholen sc on sc.school_id = dn.school_id
-       where i.dag_id = ? and i.sessie_id is null and i.status <> 'geannuleerd' and dn.status = 'actief' and dn.geanonimiseerd_op is null`,
-    ).bind(dag.id),
+       where i.evenement_id = ? and i.sessie_id is null and i.status <> 'geannuleerd' and dn.status = 'actief' and dn.geanonimiseerd_op is null`,
+    ).bind(evenementId),
     db.prepare(
-      `select i.deelnemer_id, s.sessie_id, s.titel, t.naam as tijdsblok, t.start_uur as startUur, i.status, i.klas_status
+      `select i.deelnemer_id, i.dag_id, s.sessie_id, s.titel, t.naam as tijdsblok, t.start_uur as startUur, i.status, i.klas_status
        from inschrijvingen i join sessies s on s.sessie_id = i.sessie_id join tijdsblokken t on t.tijdsblok_id = i.tijdsblok_id
-       where i.dag_id = ? and i.status <> 'geannuleerd' order by t.start_uur`,
-    ).bind(dag.id),
+       where i.evenement_id = ? and i.status <> 'geannuleerd' order by t.start_uur`,
+    ).bind(evenementId),
   ]);
+  // Lesjes per deelnemer én dag: een rij in de lijst is één moment van één dag.
   const perDeelnemer = new Map<string, any[]>();
-  for (const l of lesjes.results as any[]) perDeelnemer.set(l.deelnemer_id, [...(perDeelnemer.get(l.deelnemer_id) ?? []), {
-    sessieId: l.sessie_id, titel: l.titel, tijdsblok: l.tijdsblok, startUur: l.startUur, status: l.status, klas: l.klas_status,
-  }]);
+  for (const l of lesjes.results as any[]) {
+    const k = `${l.deelnemer_id}|${l.dag_id}`;
+    perDeelnemer.set(k, [...(perDeelnemer.get(k) ?? []), { sessieId: l.sessie_id, titel: l.titel, tijdsblok: l.tijdsblok, startUur: l.startUur, status: l.status, klas: l.klas_status }]);
+  }
+  const o = (v: string | null) => ontsleutel(env, v);
   const deelnemers = await Promise.all(
     (rijen.results as any[]).map(async (r) => ({
       id: r.deelnemer_id,
       referentie: referentie(r.deelnemer_id),
-      voornaam: (await ontsleutel(env, r.voornaam_enc)) ?? '',
-      naam: (await ontsleutel(env, r.naam_enc)) ?? '',
-      school: r.school || ((await ontsleutel(env, r.school_andere_enc)) ?? ''),
+      voornaam: (await o(r.voornaam_enc)) ?? '',
+      naam: (await o(r.naam_enc)) ?? '',
+      school: r.school || ((await o(r.school_andere_enc)) ?? ''),
       leerjaar: r.leerjaar ?? '',
+      gemeente: r.gemeente ?? '',
+      ouder: magBeheren ? [await o(r.contact_voornaam_enc), await o(r.contact_naam_enc)].filter(Boolean).join(' ') : '',
+      email: magBeheren ? (await o(r.email_enc)) ?? '' : '',
+      dagId: r.dag_id,
       dagdeelId: r.dagdeel_id,
       aanwezig: r.aanwezig === 1,
       op: r.checkin_datum,
       via: r.aanmeld_via,
       heeftQr: r.heeft_qr === 1,
       komtNiet: r.komt_niet === 1,
-      lesjes: perDeelnemer.get(r.deelnemer_id) ?? [],
+      lesjes: perDeelnemer.get(`${r.deelnemer_id}|${r.dag_id}`) ?? [],
     })),
   );
   const nl = new Intl.Collator('nl', { sensitivity: 'base' });
@@ -245,6 +260,8 @@ export async function overzicht(env: Env, g: Gebruiker, evenementId: string, dag
       lesjeWijzigen: g.rechten.includes('evenementen.lesje_wijzigen'),
       overboeken: g.rechten.includes('evenementen.overboeken'),
       inchecken: g.rechten.includes('evenementen.inchecken'),
+      /** Gegevens aanpassen, verwijderen, opt-out (schrijfrechten op het evenement). */
+      gegevens: magBeheren,
     },
   };
 }

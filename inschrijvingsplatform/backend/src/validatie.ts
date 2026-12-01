@@ -18,6 +18,46 @@ function tekst(v: unknown, max: number): string | undefined {
  * Valideert en normaliseert de invoer. Gooit een lijst van veldfouten
  * (veldnaam → boodschap) zodat de frontend ze bij het juiste veld kan tonen.
  */
+/** De gegevens van een deelnemer, zonder privacy-akkoord en doelgroep: voor het aanpassen in het dashboard. */
+export function valideerDeelnemerGegevens(d: any) {
+  const fouten: Record<string, string> = {};
+  const g = leesDeelnemer(d ?? {}, fouten);
+  if (Object.keys(fouten).length) throw new ValidatieFout(fouten);
+  return g;
+}
+
+/** Velden van een deelnemer lezen en controleren (zelfde regels op het formulier en in het dashboard). */
+function leesDeelnemer(d: any, fouten: Record<string, string>) {
+  const veld = (naam: string, max: number, verplicht = false) => {
+    try {
+      const v = tekst(d[naam], max);
+      if (verplicht && !v) fouten[naam] = 'Dit veld is verplicht.';
+      return v;
+    } catch {
+      fouten[naam] = `Maximaal ${max} tekens.`;
+      return undefined;
+    }
+  };
+  const g = {
+    naam: veld('naam', 100, true)!,
+    voornaam: veld('voornaam', 100, true)!,
+    email: veld('email', 254, true)?.toLowerCase()!,
+    contactVoornaam: veld('contactVoornaam', 100),
+    contactNaam: veld('contactNaam', 100),
+    telefoon: veld('telefoon', 20),
+    schoolId: veld('schoolId', 36),
+    schoolAndere: veld('schoolAndere', 200),
+    gemeente: veld('gemeente', 100),
+    leerjaar: veld('leerjaar', 50),
+    functie: veld('functie', 100),
+    opmerkingen: veld('opmerkingen', 1000),
+  };
+  if (g.email && !EMAIL.test(g.email)) fouten.email = 'Geen geldig e-mailadres.';
+  if (g.telefoon && !TELEFOON.test(g.telefoon)) fouten.telefoon = 'Geen geldig telefoonnummer.';
+  if (g.schoolId && !isUuid(g.schoolId)) fouten.schoolId = 'Ongeldige school.';
+  return g;
+}
+
 export function valideerRegistratie(body: any): RegistratieInvoer {
   const fouten: Record<string, string> = {};
   const d = body?.deelnemer ?? {};

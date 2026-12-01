@@ -1,9 +1,8 @@
 import { useMemo, useState } from 'react';
-import { beheerApi, type EvenementKort, instellingenApi, type Profiel } from '../services/beheerApi';
+import { type EvenementKort, instellingenApi, type Profiel } from '../services/beheerApi';
 import { Bevestigingen } from './Bevestigingen';
 import { isModuleActief, useInstallatie } from '../services/installatie';
-import { etiketUrl } from './Etiketten';
-import { rapportUrl } from './Rapporten';
+import { evenementLinks } from './evenementMenu';
 import { datum, datumTijd, foutTekst, Invoer, Link, Melding, navigeer, STATUSNAAM, Venster } from './ui';
 
 /** Startpagina: alle evenementen waar je toegang toe hebt, in een tabel. */
@@ -94,15 +93,18 @@ export function Evenementen({ profiel, naVerandering }: { profiel: Profiel; naVe
                       <span className="d-klein">—</span>
                     )}
                   </td>
-                  <td className="d-acties">
-                    {isModuleActief(installatie, 'historiek') && profiel.rechten.includes('historiek.bekijken') && <Link href={`/dashboard/evenementen/${e.id}/overzicht`}>Overzicht</Link>}
-                    <Link href={`/dashboard/evenementen/${e.id}`}>Instellingen</Link>
-                    {profiel.rechten.includes('evenementen.overzicht_aanwezigen') && <Link href={`/dashboard/evenementen/${e.id}/aanwezigheid`}>Aanwezigheid</Link>}
-                    {isModuleActief(installatie, 'rapporten') && <Link href={rapportUrl(e.id)}>Rapporten</Link>}
-                    {isModuleActief(installatie, 'etiketten') && <Link href={etiketUrl(e.id)}>Etiketten</Link>}
-                    <a href={beheerApi.csvUrl(e.id)} download>Deelnemers (Excel)</a>
-                    {magMailen && <button type="button" className="d-link" onClick={() => setBevestigen(e)}>Bevestiging opnieuw</button>}
-                    <a href={`/${e.slug}`} target="_blank" rel="noreferrer">Formulier ↗</a>
+                  {/* Twee regels: de pagina's van het evenement, daaronder downloads, mails en het formulier (zie evenementMenu.ts). */}
+                  <td className="d-acties d-acties--regels">
+                    {([1, 2] as const).map((regel) => (
+                      <div key={regel}>
+                        {evenementLinks(e, profiel, installatie).filter((l) => l.regel === regel).map((l) =>
+                          l.soort === 'pagina'
+                            ? <Link key={l.href} href={l.href}>{l.label}</Link>
+                            : <a key={l.href} href={l.href} {...(l.soort === 'download' ? { download: true } : { target: '_blank', rel: 'noreferrer' })}>{l.label}</a>,
+                        )}
+                        {regel === 2 && magMailen && <button type="button" className="d-link" onClick={() => setBevestigen(e)}>Bevestiging opnieuw</button>}
+                      </div>
+                    ))}
                   </td>
                 </tr>
               ))}

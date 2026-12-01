@@ -7,6 +7,7 @@ import { annulatieGegevens, annuleerViaToken, bevestigingOpnieuw, DubbeleInschri
 import { checkinUrl, leesVersie } from '../../kern/checkin';
 import { basisUrl, qrMailsTeVersturen, stuurEnLog, verstuurQrMails, verwittigNaWijzigingDoorSchool } from './checkin';
 import { verstuurHerinneringen } from './herinneringen';
+import { leesGegevens, verwijderGegevens, wijzigGegevens, zetGeenMails } from './gegevens';
 import { BEVESTIGINGEN_PER_KEER, bevestigingenOverzicht, stuurBevestigingenOpnieuw } from './bevestigingen';
 import { AANWEZIGHEID_ROUTES } from './routes-aanwezigheid';
 import { INSCHRIJVINGEN_BRON, SESSIEGEVERS_BRON, UITNODIGINGEN_BRON } from './contactbronnen';
@@ -395,6 +396,35 @@ export default defineModule({
         const r = await kenSessieToe(ctx.env, ctx.gebruiker, ctx.params.id, body.sessieId, body?.forceer === true);
         if (body?.verwittig !== false) await verwittigNaWijzigingDoorSchool(ctx.env, ctx, ctx.params.id);
         return r;
+      },
+    },
+    // Gegevens van één inschrijving: lezen, aanpassen, verwijderen (anonimiseren), opt-out van het e-mailadres
+    {
+      methode: 'GET',
+      pad: '/deelnemers/:id:uuid/gegevens',
+      toegang: 'beheer',
+      handler: ({ env, gebruiker, params }) => leesGegevens(env, gebruiker, params.id),
+    },
+    {
+      methode: 'PATCH',
+      pad: '/deelnemers/:id:uuid/gegevens',
+      toegang: 'beheer',
+      handler: async (ctx) => wijzigGegevens(ctx.env, ctx.gebruiker, ctx.params.id, await ctx.leesJson(8 * 1024), ctx.ip),
+    },
+    {
+      methode: 'DELETE',
+      pad: '/deelnemers/:id:uuid/gegevens',
+      toegang: 'beheer',
+      handler: ({ env, gebruiker, params, ip }) => verwijderGegevens(env, gebruiker, params.id, ip),
+    },
+    {
+      methode: 'POST',
+      pad: '/deelnemers/:id:uuid/geen-mails',
+      toegang: 'beheer',
+      async handler(ctx) {
+        const body = await ctx.leesJson(1024);
+        if (typeof body?.aan !== 'boolean') throw new ValidatieFout({ aan: 'Ongeldige keuze.' });
+        return zetGeenMails(ctx.env, ctx.gebruiker, ctx.params.id, body.aan, ctx.ip);
       },
     },
     // QR-code mailen aan inschrijvingen van vóór de QR-code (per klik QR_MAILS_PER_KEER)

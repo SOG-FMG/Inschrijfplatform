@@ -5,6 +5,7 @@ import { aanwezigheidApi, type AanwezigheidOverzicht, leesCheckinQr, type Overzi
 import type { Profiel } from '../services/beheerApi';
 import '../pages/dag.css';
 import { duurTekst, TEMPO_UITLEG, wachtPauze } from './mailtempo';
+import { PersoonGegevens } from './PersoonGegevens';
 import { foutTekst, Link, Melding, Qr } from './ui';
 
 /**
@@ -12,6 +13,15 @@ import { foutTekst, Link, Melding, Qr } from './ui';
  * in de klas), aanwezig zetten aan de balie, een ander lesje kiezen. Ververst zichzelf elke 15 seconden.
  * Daarnaast: de QR-code mailen aan inschrijvingen van vóór de QR-code.
  */
+
+/** "Zaterdag 23/01/2027" */
+const dagMetDatum = (d: { naam: string; datum: string } | undefined) => {
+  if (!d) return '';
+  const t = new Date(`${d.datum}T12:00:00`);
+  const dag = t.toLocaleDateString('nl-BE', { weekday: 'long', timeZone: 'Europe/Brussels' });
+  const datum = t.toLocaleDateString('nl-BE', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Brussels' });
+  return `${dag.charAt(0).toUpperCase()}${dag.slice(1)} ${datum}`;
+};
 
 const uur = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString('nl-BE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Brussels' }) : '');
 type Filter = 'alle' | 'nog' | 'aanwezig';
@@ -24,31 +34,37 @@ export function Aanwezigheid({ evenementId, profiel }: { evenementId: string; pr
   const [fout, setFout] = useState('');
   const [bezig, setBezig] = useState('');
   const [kiezen, setKiezen] = useState<OverzichtDeelnemer | null>(null);
+  const [gegevens, setGegevens] = useState<OverzichtDeelnemer | null>(null);
   const [scannen, setScannen] = useState(false);
 
   const laad = useCallback(() => {
+    // De API geeft alle dagen; `dag` kiest enkel wat de lijst toont (undefined = de standaarddag van de API).
     aanwezigheidApi
-      .overzicht(evenementId, dag)
+      .overzicht(evenementId)
       .then((d) => {
         setData(d);
         setFout('');
       })
       .catch((e) => setFout(foutTekst(e)));
-  }, [evenementId, dag]);
+  }, [evenementId]);
   useEffect(laad, [laad]);
   useEffect(() => {
     const t = setInterval(() => document.visibilityState === 'visible' && laad(), 15_000);
     return () => clearInterval(t);
   }, [laad]);
 
+  // Gekozen dag: 'alle', een dag-id, of standaard de dag die de API voorstelt (vandaag of de eerstvolgende).
+  const gekozenDag = dag ?? data?.dag?.id ?? 'alle';
   const lijst = useMemo(() => {
     const z = zoek.trim().toLowerCase();
     return (data?.deelnemers ?? []).filter(
       (d) =>
+        // Zoeken gaat altijd over alle dagen; zonder zoekterm enkel de gekozen dag.
+        (z || gekozenDag === 'alle' || d.dagId === gekozenDag) &&
         (filter === 'alle' || (filter === 'aanwezig') === d.aanwezig) &&
-        (!z || `${d.voornaam} ${d.naam} ${d.school} ${d.referentie}`.toLowerCase().includes(z)),
+        (!z || `${d.voornaam} ${d.naam} ${d.ouder} ${d.email} ${d.gemeente} ${d.school} ${d.referentie}`.toLowerCase().includes(z)),
     );
-  }, [data, zoek, filter]);
+  }, [data, zoek, filter, gekozenDag]);
 
   /**
    * Uitschrijven en "komt niet" horen bij het beheer van de inschrijving, niet bij de check-in: ze vragen
@@ -95,8 +111,11 @@ export function Aanwezigheid({ evenementId, profiel }: { evenementId: string; pr
   if (!data) return fout ? <Melding soort="fout">{fout}</Melding> : <p>Even geduld…</p>;
   const rechten = data.rechten ?? { lesjeWijzigen: false, overboeken: false, inchecken: false };
   const dagdeelNaam = new Map(data.dagdelen.map((d) => [d.id, d.naam]));
-  const totaal = data.dagdelen.reduce((n, d) => n + d.totaal, 0);
-  const aanwezig = data.dagdelen.reduce((n, d) => n + d.aanwezig, 0);
+  const dagVan = new Map(data.dagen.map((d) => [d.id, d]));
+  const getoond = data.dagdelen.filter((d) => gekozenDag === 'alle' || d.dagId === gekozenDag);
+  const totaal = getoond.reduce((n, d) => n + d.totaal, 0);
+  const aanwezig = getoond.reduce((n, d) => n + d.aanwezig, 0);
+  const dagNaam = gekozenDag === 'alle' ? 'alle dagen' : dagVan.get(gekozenDag)?.naam ?? '';
   const pagina = `${location.origin}/dashboard/evenementen/${evenementId}/aanwezigheid`;
 
   return (
@@ -106,7 +125,7 @@ export function Aanwezigheid({ evenementId, profiel }: { evenementId: string; pr
         <div>
           <h1>Aanwezigheid</h1>
           <p className="d-sub">
-            {data.dag ? <><strong>{aanwezig} van {totaal}</strong> aanwezig op {data.dag.naam}.</> : 'Dit evenement heeft geen dagen.'} De lijst ververst zichzelf.
+            {data.dagen.length ? <><strong>{aanwezig} van {totaal}</strong> aanwezig op {dagNaam}.</> : 'Dit evenement heeft geen dagen.'} De lijst ververst zichzelf.
           </p>
         </div>
         {rechten.inchecken && <button type="button" className="d-knop" onClick={() => setScannen(true)}>QR-code scannen</button>}
@@ -115,9 +134,9 @@ export function Aanwezigheid({ evenementId, profiel }: { evenementId: string; pr
       {fout && <Melding soort="fout">{fout}</Melding>}
 
       <div className="d-raster aw-tellers">
-        {data.dagdelen.map((d) => (
+        {getoond.map((d) => (
           <div key={d.id} className="d-kaart">
-            <h2>{d.naam} <span className="d-klein">{d.startUur} – {d.eindUur}</span></h2>
+            <h2>{gekozenDag === 'alle' && <span className="d-klein">{dagVan.get(d.dagId)?.naam} · </span>}{d.naam} <span className="d-klein">{d.startUur} – {d.eindUur}</span></h2>
             <p className="aw-teller"><strong>{d.aanwezig}</strong> van {d.totaal} aanwezig</p>
             <div className="aw-balk" aria-hidden="true"><span style={{ width: `${d.totaal ? (100 * d.aanwezig) / d.totaal : 0}%` }} /></div>
           </div>
@@ -126,11 +145,13 @@ export function Aanwezigheid({ evenementId, profiel }: { evenementId: string; pr
 
       <div className="d-werkbalk">
         {data.dagen.length > 1 && (
-          <select value={data.dag?.id ?? ''} onChange={(e) => setDag(e.target.value)} aria-label="Dag">
+          <select value={gekozenDag} onChange={(e) => setDag(e.target.value)} aria-label="Dag">
             {data.dagen.map((d) => <option key={d.id} value={d.id}>{d.naam}</option>)}
+            <option value="alle">Alle dagen</option>
           </select>
         )}
-        <input type="search" placeholder="Zoeken op naam, school of referentie…" value={zoek} onChange={(e) => setZoek(e.target.value)} aria-label="Zoeken" />
+        <input type="search" placeholder={`Zoeken op naam, ouder, ${rechten.gegevens ? 'e-mail, ' : ''}gemeente, school of referentie (alle dagen)…`}
+          value={zoek} onChange={(e) => setZoek(e.target.value)} aria-label="Zoeken" />
         <select value={filter} onChange={(e) => setFilter(e.target.value as Filter)} aria-label="Toon">
           <option value="alle">Iedereen</option>
           <option value="nog">Nog niet aangemeld</option>
@@ -158,7 +179,11 @@ export function Aanwezigheid({ evenementId, profiel }: { evenementId: string; pr
                   <div className="d-klein">ref. {d.referentie}{!d.heeftQr && ' · geen QR-code'}</div>
                 </td>
                 <td>{d.school}<div className="d-klein">{d.leerjaar}</div></td>
-                <td>{dagdeelNaam.get(d.dagdeelId)}</td>
+                {/* Eerste regel: dag en datum; tweede regel: het moment (voormiddag, namiddag …). */}
+                <td>
+                  <strong>{dagMetDatum(dagVan.get(d.dagId))}</strong>
+                  <div>{dagdeelNaam.get(d.dagdeelId)}</div>
+                </td>
                 <td>
                   {d.lesjes.length === 0 && <span className="d-klein">—</span>}
                   {d.lesjes.map((l) => (
@@ -185,7 +210,8 @@ export function Aanwezigheid({ evenementId, profiel }: { evenementId: string; pr
                       ? <button type="button" className="d-link" disabled={bezig === d.id} onClick={() => zet(d, false)}>Ongedaan maken</button>
                       : <button type="button" className="d-knop d-knop--klein" disabled={bezig === d.id} onClick={() => zet(d, true)}>Aanwezig</button>
                   )}
-                  {rechten.lesjeWijzigen && <button type="button" className="d-link" onClick={() => setKiezen(d)}>Aanpassen…</button>}
+                  {rechten.gegevens && <button type="button" className="d-link" onClick={() => setGegevens(d)}>Gegevens aanpassen</button>}
+                  {rechten.lesjeWijzigen && <button type="button" className="d-link" onClick={() => setKiezen(d)}>Keuze aanpassen</button>}
                   {mag && (
                     <>
                       <button type="button" className="d-link" disabled={bezig === d.id} onClick={() => komtNiet(d)}>
@@ -226,6 +252,7 @@ export function Aanwezigheid({ evenementId, profiel }: { evenementId: string; pr
           }}
         />
       )}
+      {gegevens && <PersoonGegevens deelnemerId={gegevens.id} onSluit={() => setGegevens(null)} naVerandering={laad} />}
       {scannen && (
         <Scanner
           onSluit={() => setScannen(false)}

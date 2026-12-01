@@ -1905,8 +1905,11 @@ describe('aanwezigheid op de dag zelf en sessiegevers', () => {
     expect(o.status).toBe(200);
     expect(o.data.dag.id).toBeTruthy();
     const a = o.data.deelnemers.find((d: any) => d.id === A.id);
-    expect(a).toMatchObject({ voornaam: 'Scan', aanwezig: false, heeftQr: true });
-    expect(o.data.rechten).toEqual({ lesjeWijzigen: true, overboeken: true, inchecken: true });
+    // Het onthaal ziet geen e-mailadres of ouder en mag de gegevens niet aanpassen.
+    expect(a).toMatchObject({ voornaam: 'Scan', aanwezig: false, heeftQr: true, email: '', ouder: '' });
+    expect(a.dagId).toBeTruthy();
+    expect(o.data.rechten).toEqual({ lesjeWijzigen: true, overboeken: true, inchecken: true, gegevens: false });
+    expect((await api('GET', `/api/beheer/deelnemers/${A.id}/gegevens`)).status).toBe(403);
 
     expect((await api('POST', `/api/beheer/aanwezigheid/deelnemers/${A.id}`, { aanwezig: true })).data).toEqual({ aangemeld: true });
     const na = (await api('GET', `/api/beheer/evenementen/${ev.evenementId}/aanwezigheid`)).data;
@@ -1930,6 +1933,47 @@ describe('aanwezigheid op de dag zelf en sessiegevers', () => {
     expect((await api('POST', pad, { sessieId: latijn.id, forceer: true })).data).toEqual({ status: 'bevestigd' });
     await wacht();
     expect(mails.map((m) => m.type)).toEqual(['schoolwijziging']);
+  });
+
+  test('gegevens aanpassen, opt-out (geen mails meer, ook niet bij een ander evenement) en verwijderen', async () => {
+    env.DEV_BEHEER_EMAIL = PLATFORM;
+    const P = await nieuweDeelnemer('Gegeven');
+    const pad = `/api/beheer/deelnemers/${P.id}/gegevens`;
+    const g = (await api('GET', pad)).data;
+    expect(g).toMatchObject({ voornaam: 'Gegeven', status: 'actief', geenMails: false, geanonimiseerd: false });
+
+    // Aanpassen: controle zoals op het formulier, dan bewaren; enkel de veldnamen gaan naar het auditlog.
+    expect((await api('PATCH', pad, { ...g, email: 'geen-adres' })).data.velden.email).toBeTruthy();
+    const r = await api('PATCH', pad, { ...g, voornaam: 'Gewijzigd', gemeente: 'Gentbrugge', email: 'nieuw.adres@example.org' });
+    expect(r.data).toEqual({ ok: true, gewijzigd: expect.arrayContaining(['voornaam', 'email', 'gemeente']) });
+    expect((await api('GET', pad)).data).toMatchObject({ voornaam: 'Gewijzigd', gemeente: 'Gentbrugge', email: 'nieuw.adres@example.org' });
+    const log = await een(`select nieuwe_waarde from audit_log where actie = 'GEGEVENS_GEWIJZIGD' and record_id = ? order by rowid desc limit 1`, P.id);
+    expect(log.nieuwe_waarde).not.toContain('nieuw.adres');
+
+    // Zoeken in Aanwezigheid: als beheerder met e-mailadres en gemeente.
+    const o = (await api('GET', `/api/beheer/evenementen/${ev.evenementId}/aanwezigheid`)).data;
+    expect(o.rechten.gegevens).toBe(true);
+    expect(o.deelnemers.find((d: any) => d.id === P.id)).toMatchObject({ email: 'nieuw.adres@example.org', gemeente: 'Gentbrugge' });
+
+    // Opt-out: geen schoolwijziging-mail en geen bevestiging opnieuw meer.
+    expect((await api('POST', `/api/beheer/deelnemers/${P.id}/geen-mails`, { aan: true })).data).toEqual({ ok: true, geenMails: true });
+    expect((await api('GET', pad)).data.geenMails).toBe(true);
+    mails = [];
+    await api('POST', `/api/beheer/deelnemers/${P.id}/sessie`, { sessieId: sessie(k1, 'kunst').id, forceer: true });
+    await wacht();
+    expect(mails).toHaveLength(0);
+    const opnieuw = await api('POST', `/api/beheer/evenementen/${ev.evenementId}/bevestigingen`, { ids: [P.id] });
+    expect(opnieuw.data.uitslagen[0]).toMatchObject({ ok: false, melding: expect.stringContaining('opt-out') });
+    expect((await api('POST', `/api/beheer/deelnemers/${P.id}/geen-mails`, { aan: false })).data.geenMails).toBe(false);
+
+    // Verwijderen = anonimiseren: geannuleerd, gegevens weg, niet meer in de aanwezigheid.
+    expect((await api('DELETE', pad)).data).toEqual({ ok: true });
+    expect(await een(`select status, naam_enc, email_enc, email_hash, gemeente, geanonimiseerd_op is not null as weg from deelnemers where deelnemer_id = ?`, P.id))
+      .toEqual({ status: 'geannuleerd', naam_enc: null, email_enc: null, email_hash: null, gemeente: 'Gentbrugge', weg: 1 });
+    expect((await api('GET', pad)).data.geanonimiseerd).toBe(true);
+    expect((await api('PATCH', pad, { ...g })).status).toBe(404);
+    const na = (await api('GET', `/api/beheer/evenementen/${ev.evenementId}/aanwezigheid`)).data;
+    expect(na.deelnemers.some((d: any) => d.id === P.id)).toBe(false);
   });
 
   test('sessiegever: registreren, aanmelden met code, enkel de eigen sessie', async () => {

@@ -1,5 +1,5 @@
 import { ontsleutel, sha256, versleutel } from '../../crypto/versleuteling';
-import { leesContact, personenVan } from '../../kern/contacten';
+import { leesContact, personenVan, wilMails } from '../../kern/contacten';
 import { DbFout } from '../../kern/fouten';
 import { nieuwToken } from '../../kern/http';
 import type { Env } from '../../types';
@@ -132,7 +132,7 @@ export interface TeVersturen {
  * bij een herinnering wie al een uitnodiging kreeg en voor minstens één kind nog niet reageerde.
  * Kinderen die ingeschreven of afgemeld zijn, staan niet meer in de mail.
  */
-const WIE_TE_VERSTUREN = `evenement_id = ?1 and bron = ?2 and persoon_id is not null
+const WIE_TE_VERSTUREN = `evenement_id = ?1 and bron = ?2 and persoon_id is not null and ${wilMails('u')}
        and not exists (select 1 from deelnemers d where d.evenement_id = u.evenement_id and d.persoon_id = u.persoon_id and d.status = 'actief')
        and status = case when ?3 = 'uitnodiging' then 'aangemaakt' else 'verstuurd' end
        and (?3 = 'uitnodiging' or laatst_verstuurd_op < strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-1 hour'))`;
