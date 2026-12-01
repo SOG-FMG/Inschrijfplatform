@@ -309,6 +309,9 @@ export interface DeelnemerGegevens {
   geanonimiseerd: boolean;
   /** Opt-out van het e-mailadres: geen uitnodigingen, herinneringen of andere mails zonder eigen actie. */
   geenMails: boolean;
+  /** Adres bevestigd (link uit een mail geopend of QR-code geladen) en of er een mail terugkwam. */
+  emailBevestigdOp: string | null;
+  emailTeruggekomenOp: string | null;
   /** Evenement voor volwassenen: geen velden voor een ouder. */
   volwassene: boolean;
   /** De laatste mail aan deze inschrijving (enkel soort, tijdstip, resultaat); opnieuw = opnieuw te sturen. */
@@ -327,6 +330,10 @@ export interface BevestigingRij {
   laatsteMailOp: string | null;
   /** Opt-out van het e-mailadres: wordt niet verstuurd. */
   geenMails: boolean;
+  /** Adres werkt (link uit een mail geopend of QR-code geladen). */
+  bevestigdOp: string | null;
+  /** Een mail kwam terug: eerst het adres verbeteren. */
+  teruggekomenOp: string | null;
 }
 
 export type InstellingSoort = 'evenement' | 'doelgroep' | 'dag' | 'dagdeel' | 'tijdsblok' | 'sessie' | 'locatie';

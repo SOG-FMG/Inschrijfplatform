@@ -264,3 +264,7 @@ h2[tabindex='-1']:focus { outline: none; }
 .knoppen--links { justify-content: flex-start; }
 .knoppen--links .knop:only-child { margin-left: 0; }
 .wijzigen .programma { margin-top: 12px; }
+
+/* "Bedoelde je …@gmail.com?" onder een e-mailveld (components/EmailVoorstel.tsx) */
+.email-voorstel { margin: -6px 0 12px; padding: 6px 10px; border-radius: 6px; background: #fff6d6; color: #5c4400; font-size: .95em; }
+.email-voorstel__knop { font: inherit; color: inherit; text-decoration: underline; background: none; border: 0; padding: 0; cursor: pointer; font-weight: 600; }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { EmailVoorstel } from '../components/EmailVoorstel';
 import { SchoolKiezer } from '../components/SchoolKiezer';
 import { Turnstile, TURNSTILE_SITEKEY } from '../components/Turnstile';
 import { Keuzerondjes, Tekstveld } from '../components/Velden';
@@ -168,6 +169,7 @@ export function VoorinschrijfPagina({ slug }: { slug: string }) {
         </div>
         <Tekstveld id="vi-email" label="E-mailadres" type="email" verplicht autoComplete="email" waarde={g.email} onWijzig={(v) => wijzig('email', v)} fout={fouten.email}
           hulp="Hierop ontvang je de bevestiging en later de uitnodiging om in te schrijven." />
+        <EmailVoorstel email={g.email} onKies={(v) => wijzig('email', v)} namen={[g.ouderVoornaam, g.ouderNaam, g.kindVoornaam, g.kindNaam]} />
         <Tekstveld id="vi-telefoon" label="Telefoonnummer" type="tel" autoComplete="tel" waarde={g.telefoon} onWijzig={(v) => wijzig('telefoon', v)} fout={fouten.telefoon} />
 
         <h3 className="groepstitel">Kind</h3>

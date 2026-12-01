@@ -3,7 +3,13 @@ import { beheerApi, type BevestigingRij } from '../services/beheerApi';
 import { duurTekst, TEMPO_UITLEG, wachtPauze } from './mailtempo';
 import { datumTijd, foutTekst, Melding, Venster } from './ui';
 
-type Filter = 'mislukt' | 'onbekend' | 'alle';
+type Filter = 'mislukt' | 'onbekend' | 'teruggekomen' | 'onbevestigd' | 'alle';
+
+/** Na zoveel dagen zonder bevestiging tonen we een inschrijving bij "Adres niet bevestigd". */
+const DAGEN_ONBEVESTIGD = 3;
+const onbevestigd = (r: BevestigingRij) => !r.bevestigdOp && Date.now() - new Date(r.ingeschrevenOp).getTime() > DAGEN_ONBEVESTIGD * 86_400_000;
+const inFilter = (r: BevestigingRij, f: Filter) =>
+  f === 'alle' || (f === 'teruggekomen' ? !!r.teruggekomenOp : f === 'onbevestigd' ? onbevestigd(r) : r.stand === f);
 type Uitslag = { ok: boolean; melding: string };
 
 const STAND: Record<BevestigingRij['stand'], string> = {
@@ -41,8 +47,12 @@ export function Bevestigingen({ evenementId, titel, onSluit }: { evenementId: st
   }, [evenementId]);
 
   const aantallen = useMemo(() => {
-    const a = { mislukt: 0, onbekend: 0, alle: rijen?.length ?? 0 };
-    for (const r of rijen ?? []) if (r.stand !== 'verzonden') a[r.stand]++;
+    const a = { mislukt: 0, onbekend: 0, teruggekomen: 0, onbevestigd: 0, alle: rijen?.length ?? 0 };
+    for (const r of rijen ?? []) {
+      if (r.stand !== 'verzonden') a[r.stand]++;
+      if (r.teruggekomenOp) a.teruggekomen++;
+      if (onbevestigd(r)) a.onbevestigd++;
+    }
     return a;
   }, [rijen]);
 
@@ -51,7 +61,7 @@ export function Bevestigingen({ evenementId, titel, onSluit }: { evenementId: st
     const z = zoek.trim().toLowerCase();
     return (rijen ?? []).filter(
       (r) =>
-        (filter === 'alle' || r.stand === filter || uitslagen[r.id]) &&
+        (inFilter(r, filter) || uitslagen[r.id]) &&
         (!z || `${r.voornaam} ${r.naam} ${r.email} ${r.referentie}`.toLowerCase().includes(z)),
     );
   }, [rijen, filter, zoek, uitslagen]);
@@ -136,6 +146,8 @@ export function Bevestigingen({ evenementId, titel, onSluit }: { evenementId: st
             <select value={filter} onChange={(e) => setFilter(e.target.value as Filter)} aria-label="Welke inschrijvingen">
               <option value="mislukt">Laatste mail mislukt ({aantallen.mislukt})</option>
               <option value="onbekend">Geen mail geregistreerd ({aantallen.onbekend})</option>
+              <option value="teruggekomen">Mail teruggekomen: adres verbeteren ({aantallen.teruggekomen})</option>
+              <option value="onbevestigd">Adres niet bevestigd na {DAGEN_ONBEVESTIGD} dagen ({aantallen.onbevestigd})</option>
               <option value="alle">Alle inschrijvingen ({aantallen.alle})</option>
             </select>
             <input type="search" placeholder="Zoeken op naam, e-mail of referentie…" value={zoek} onChange={(e) => setZoek(e.target.value)} aria-label="Zoeken" />
@@ -178,6 +190,8 @@ export function Bevestigingen({ evenementId, titel, onSluit }: { evenementId: st
                           <span className={r.stand === 'verzonden' ? 'd-ok' : r.stand === 'mislukt' ? 'd-nee' : 'd-klein'}>{STAND[r.stand]}</span>
                           {r.laatsteMailOp && <div className="d-klein">{datumTijd(r.laatsteMailOp)}</div>}
                           {r.geenMails && <div className="d-klein d-nee">Opt-out: geen mails</div>}
+                          {r.teruggekomenOp && <div className="d-klein d-nee">Teruggekomen {datumTijd(r.teruggekomenOp)}</div>}
+                          {r.bevestigdOp && !r.teruggekomenOp && <div className="d-klein d-ok">Adres bevestigd</div>}
                         </td>
                         <td>{u ? <span className={u.ok ? 'd-ok' : 'd-nee'}>{u.melding}</span> : <span className="d-klein">—</span>}</td>
                       </tr>

@@ -27,7 +27,7 @@ export type MailStand = 'verzonden' | 'mislukt' | 'onbekend';
 export async function bevestigingenOverzicht(env: Env, g: Gebruiker, evenementId: string) {
   await controleerToegang(env, g, evenementId);
   const { results } = await env.DB.prepare(
-    `select dn.deelnemer_id, dn.voornaam_enc, dn.naam_enc, dn.email_enc, dn.created_at,
+    `select dn.deelnemer_id, dn.voornaam_enc, dn.naam_enc, dn.email_enc, dn.created_at, dn.email_bevestigd_op, dn.email_teruggekomen_op,
             (select max(m.created_at) from mail_berichten m where m.deelnemer_id = dn.deelnemer_id and m.status = 'verzonden') as verzonden_op,
             (select max(m.created_at) from mail_berichten m where m.deelnemer_id = dn.deelnemer_id and m.status = 'mislukt') as mislukt_op,
             (not ${wilMails('dn')}) as geen_mails
@@ -36,7 +36,7 @@ export async function bevestigingenOverzicht(env: Env, g: Gebruiker, evenementId
      order by dn.created_at`,
   )
     .bind(evenementId)
-    .all<{ deelnemer_id: string; voornaam_enc: string | null; naam_enc: string | null; email_enc: string; created_at: string; verzonden_op: string | null; mislukt_op: string | null; geen_mails: number }>();
+    .all<{ deelnemer_id: string; voornaam_enc: string | null; naam_enc: string | null; email_enc: string; created_at: string; verzonden_op: string | null; mislukt_op: string | null; geen_mails: number; email_bevestigd_op: string | null; email_teruggekomen_op: string | null }>();
 
   const deelnemers = await Promise.all(
     results.map(async (r) => {
@@ -55,6 +55,10 @@ export async function bevestigingenOverzicht(env: Env, g: Gebruiker, evenementId
         laatsteMailOp: stand === 'mislukt' ? r.mislukt_op : r.verzonden_op,
         /** Opt-out: dit adres wil geen mails meer; versturen wordt overgeslagen. */
         geenMails: r.geen_mails === 1,
+        /** Het adres werkt: link uit een mail geopend of QR-code geladen (emailstatus.ts). */
+        bevestigdOp: r.email_bevestigd_op,
+        /** Een mail naar dit adres kwam terug (melding van de flow); eerst het adres verbeteren. */
+        teruggekomenOp: r.email_teruggekomen_op,
       };
     }),
   );

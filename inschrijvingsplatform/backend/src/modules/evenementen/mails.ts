@@ -303,6 +303,9 @@ Deze links zijn persoonlijk. Deel ze niet met anderen.
   })),
 ];
 
+/** Een link in een mail: met ?m=1, zodat een klik bewijst dat de mail aankwam (email_bevestigd_op). */
+const uitMail = (url: string) => `${url}${url.includes('?') ? '&' : '?'}m=1`;
+
 const sjabloon = (sleutel: string) => SJABLONEN.find((s) => s.sleutel === sleutel)!;
 
 function kinderenHtml(k: { naam: string; inschrijven: string; afmelden: string }[]) {
@@ -319,7 +322,7 @@ export function bevestigingsmail(
 ): Mail {
   const velden: Velden = {
     voornaam, evenement: r.evenement, referentie: r.referentie, momenten: momentenHtml(r.momenten), keuzes: keuzesHtml(r.keuzes),
-    beheerlink: link(beheerUrl, 'deze persoonlijke link'), contactEmail: mailto(r.contactEmail),
+    beheerlink: link(uitMail(beheerUrl), 'deze persoonlijke link'), contactEmail: mailto(r.contactEmail),
   };
   return metQr(mailVolgensSjabloon(sjabloon('bevestiging'), velden, { aan, type: 'bevestiging', referentie: r.referentie }), checkin);
 }
@@ -383,7 +386,7 @@ export function herinneringsmail(p: { aan: string; voornaam: string; evenement: 
 export function wijzigingsmail(p: { aan: string; voornaam: string; evenement: string; referentie: string; keuzes: Keuze[]; beheerUrl: string; contactEmail: string | null; checkin?: Checkin | null }): Mail {
   const velden: Velden = {
     voornaam: p.voornaam, evenement: p.evenement, referentie: p.referentie, keuzes: keuzesHtml(p.keuzes),
-    beheerlink: link(p.beheerUrl, 'je persoonlijke link'), contactEmail: mailto(p.contactEmail),
+    beheerlink: link(uitMail(p.beheerUrl), 'je persoonlijke link'), contactEmail: mailto(p.contactEmail),
   };
   return metQr(mailVolgensSjabloon(sjabloon('wijziging'), velden, { aan: p.aan, type: 'wijziging', referentie: p.referentie }), p.checkin);
 }

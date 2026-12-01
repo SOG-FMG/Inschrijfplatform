@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { EmailVoorstel } from '../components/EmailVoorstel';
 import { SchoolKiezer, schoolLabel } from '../components/SchoolKiezer';
 import { api } from '../services/api';
 import { beheerApi, type DeelnemerGegevens } from '../services/beheerApi';
@@ -104,6 +105,13 @@ export function PersoonGegevens({ deelnemerId, onSluit, naVerandering }: { deeln
           {veld('email', 'E-mailadres', { type: 'email', verplicht: true, hulp: 'Een ander adres koppelt de inschrijving aan het contact van dat adres.' })}
           {veld('telefoon', 'Telefoon', { type: 'tel' })}
         </div>
+        {w.email === g.email && g.emailTeruggekomenOp && (
+          <Melding soort="fout">Een mail naar dit adres kwam terug op {datumTijd(g.emailTeruggekomenOp)}. Verbeter het adres en stuur de bevestiging opnieuw.</Melding>
+        )}
+        {w.email === g.email && !g.emailTeruggekomenOp && (
+          <p className="d-klein">{g.emailBevestigdOp ? `Adres bevestigd op ${datumTijd(g.emailBevestigdOp)} (link uit een mail geopend).` : 'Adres nog niet bevestigd: de ouder opende nog geen link uit een mail.'}</p>
+        )}
+        <EmailVoorstel email={w.email} onKies={(email) => setW({ ...w, email })} namen={[w.contactVoornaam, w.contactNaam, w.voornaam, w.naam]} />
         <SchoolKiezer label="School" tekst={schoolTekst} fout={fouten.schoolId ?? fouten.schoolAndere}
           onWijzig={(tekst, schoolId) => {
             setSchoolTekst(tekst);

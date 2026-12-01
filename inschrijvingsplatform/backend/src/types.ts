@@ -32,6 +32,8 @@ export interface Env {
   DEV_BEHEER_EMAIL?: string;
   /** 'webhook' (Power Automate-flow die de mail verstuurt), 'graph' (Microsoft Graph) of 'log' (enkel loggen, voor ontwikkeling). */
   MAIL_PROVIDER?: 'webhook' | 'graph' | 'log';
+  /** "uit" = het domein van een e-mailadres niet opzoeken (kern/emaildomein.ts). Standaard aan. */
+  EMAIL_DOMEIN_CONTROLE?: string;
   /** Secret – het webhook-adres van de flow (Teams Workflows / Power Automate). */
   MAIL_WEBHOOK_URL?: string;
   /** Secret – gedeeld geheim; de flow weigert aanvragen waarin het ontbreekt of niet klopt. */

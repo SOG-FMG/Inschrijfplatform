@@ -61,7 +61,9 @@ const echteApi: Api = {
   haalScholen: () => call('/api/scholen'),
   registreer: (slug, aanvraag) =>
     call(`/api/evenementen/${encodeURIComponent(slug)}/registraties`, { method: 'POST', body: JSON.stringify(aanvraag) }),
-  haalRegistratie: (token) => call(`/api/registraties/${encodeURIComponent(token)}`),
+  // ?m=1 in het adres: geopend via de link in een mail. De API noteert dan dat het e-mailadres werkt.
+  haalRegistratie: (token) =>
+    call(`/api/registraties/${encodeURIComponent(token)}${new URLSearchParams(location.search).get('m') === '1' ? '?m=1' : ''}`),
   annuleer: (token) => call(`/api/registraties/${encodeURIComponent(token)}`, { method: 'DELETE' }),
   wijzigKeuzes: (token, sessies) => call(`/api/registraties/${encodeURIComponent(token)}`, { method: 'PATCH', body: JSON.stringify({ sessies }) }),
   meld: (melding) => call('/api/meldingen', { method: 'POST', body: JSON.stringify(melding) }),

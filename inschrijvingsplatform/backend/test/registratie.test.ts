@@ -1964,6 +1964,27 @@ describe('aanwezigheid op de dag zelf en sessiegevers', () => {
     expect((await api('GET', pad)).data.laatsteMail).toMatchObject({ type: 'bevestiging', status: 'verzonden', opnieuw: true });
     expect((await api('POST', `/api/beheer/deelnemers/${P.id}/mail-opnieuw`, { soort: 'laatste' })).data.ok).toBe(true);
     expect(mails).toHaveLength(2);
+
+    // E-mailcontrole: de link in de mail heeft ?m=1; openen met ?m=1 = adres bevestigd (zonder: niet).
+    const link = /\/beheer\/([A-Za-z0-9_-]+)\?m=1/.exec(mails[1].html)!;
+    expect(link).toBeTruthy();
+    await api('GET', `/api/registraties/${link[1]}`);
+    expect((await api('GET', pad)).data.emailBevestigdOp).toBeNull();
+    await api('GET', `/api/registraties/${link[1]}?m=1`);
+    expect((await api('GET', pad)).data.emailBevestigdOp).toBeTruthy();
+
+    // Teruggekomen (melding van de flow): enkel met de juiste sleutel, en enkel voor een gekend adres.
+    env.MAIL_WEBHOOK_SLEUTEL = 'testsleutel-123';
+    const ndr = { onderwerp: 'Onbestelbaar: Bevestiging inschrijving', tekst: 'Delivery has failed to these recipients: nieuw.adres@example.org. Van: school@example.org' };
+    expect((await api('POST', '/api/mail/teruggekomen', { ...ndr, sleutel: 'fout' })).status).toBe(404);
+    expect((await api('POST', '/api/mail/teruggekomen', { ...ndr, sleutel: 'testsleutel-123' })).data).toEqual({ ok: true, gemarkeerd: 1 });
+    expect((await api('GET', pad)).data.emailTeruggekomenOp).toBeTruthy();
+    const rijT = (await api('GET', `/api/beheer/evenementen/${ev.evenementId}/bevestigingen`)).data.deelnemers.find((x: any) => x.id === P.id);
+    expect(rijT.teruggekomenOp).toBeTruthy();
+    // Een ander adres zet de status terug.
+    expect((await api('PATCH', pad, { ...(await api('GET', pad)).data, email: 'nog.anders@example.org' })).data.ok).toBe(true);
+    expect((await api('GET', pad)).data).toMatchObject({ emailBevestigdOp: null, emailTeruggekomenOp: null });
+
     // Geen voorinschrijving via een formulier voor dit kind: geen knop.
     expect((await api('GET', `/api/beheer/voorinschrijvingen/deelnemers/${P.id}`)).data).toEqual({ beschikbaar: false });
     expect((await api('POST', `/api/beheer/voorinschrijvingen/deelnemers/${P.id}`)).status).toBe(404);

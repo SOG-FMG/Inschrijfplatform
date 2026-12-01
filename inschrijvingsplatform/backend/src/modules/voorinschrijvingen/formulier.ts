@@ -1,4 +1,5 @@
 import { ontsleutel, versleutel } from '../../crypto/versleuteling';
+import { controleerEmailDomein } from '../../kern/emaildomein';
 import { audit } from '../../kern/audit';
 import { deelnemerWilMails, emailSleutel, koppelAanContact } from '../../kern/contacten';
 import { DbFout } from '../../kern/fouten';
@@ -145,6 +146,7 @@ export async function bewaarVoorinschrijving(env: Env, slug: string, body: any, 
   if (!f) throw new DbFout('FORMULIER_NIET_GEVONDEN');
   if (!f.open) throw new DbFout('FORMULIER_GESLOTEN');
   const v = valideerVoorinschrijving(body, JSON.parse(f.leerjaar_opties));
+  await controleerEmailDomein(env, v.email);
   if (v.schoolId) {
     const s = await env.DB.prepare(`select 1 from scholen where school_id = ?`).bind(v.schoolId).first();
     if (!s) throw new ValidatieFout({ school: 'Kies een school uit de lijst.' });

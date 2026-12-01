@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { EmailVoorstel } from '../components/EmailVoorstel';
 import { MomentKiezer, voorDoelgroep } from '../components/MomentKiezer';
 import { Overzicht } from '../components/Overzicht';
 import { SchoolKiezer, schoolLabel as labelVanSchool } from '../components/SchoolKiezer';
@@ -467,6 +468,7 @@ export function InschrijfPagina({ slug }: { slug: string }) {
                 <Tekstveld id="veld-email" label="E-mailadres" type="email" autoComplete="email" verplicht
                   waarde={f.email} onWijzig={(v) => wijzig('email', v)} fout={fouten.email}
                   hulp="Hierop ontvang je de bevestiging en praktische info." />
+                <EmailVoorstel email={f.email} onKies={(v) => wijzig('email', v)} namen={[f.contactVoornaam, f.contactNaam, f.voornaam, f.naam]} />
                 <div className="rij">
                   <Tekstveld id="veld-contactVoornaam" label="Voornaam" autoComplete="given-name" verplicht
                     waarde={f.contactVoornaam} onWijzig={(v) => wijzig('contactVoornaam', v)} fout={fouten.contactVoornaam} />
@@ -495,6 +497,7 @@ export function InschrijfPagina({ slug }: { slug: string }) {
                 </div>
                 <Tekstveld id="veld-email" label="E-mailadres" type="email" autoComplete="email" verplicht
                   waarde={f.email} onWijzig={(v) => wijzig('email', v)} fout={fouten.email} />
+                <EmailVoorstel email={f.email} onKies={(v) => wijzig('email', v)} namen={[f.contactVoornaam, f.contactNaam, f.voornaam, f.naam]} />
                 <Tekstveld id="veld-telefoon" label="Telefoonnummer" type="tel" autoComplete="tel"
                   waarde={f.telefoon} onWijzig={(v) => wijzig('telefoon', v)} fout={fouten.telefoon} />
                 <Tekstveld id="veld-functie" label="Functie" autoComplete="organization-title"

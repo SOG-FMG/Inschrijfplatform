@@ -1,4 +1,5 @@
 import { blindeIndex, ontsleutel, versleutel } from '../../crypto/versleuteling';
+import { controleerEmailDomein } from '../../kern/emaildomein';
 import { audit } from '../../kern/audit';
 import { bewaarContact, koppelAanContact, werkContactBij } from '../../kern/contacten';
 import { DbFout, schrijf } from '../../kern/fouten';
@@ -73,6 +74,8 @@ export async function leesGegevens(env: Env, g: Gebruiker, deelnemerId: string) 
     geanonimiseerd: !!r.geanonimiseerd_op,
     /** Opt-out van het e-mailadres (geldt voor alle evenementen). */
     geenMails: !!r.geen_mails_op,
+    emailBevestigdOp: (r.email_bevestigd_op as string | null) ?? null,
+    emailTeruggekomenOp: (r.email_teruggekomen_op as string | null) ?? null,
     volwassene: r.deelnemer_type === 'volwassene',
     laatsteMail: r.geanonimiseerd_op ? null : await laatsteMail(env, deelnemerId, r.status === 'actief'),
   };
@@ -97,6 +100,7 @@ export async function wijzigGegevens(env: Env, g: Gebruiker, deelnemerId: string
   const { evenementId, r } = await rij(env, g, deelnemerId);
   if (r.geanonimiseerd_op) throw new DbFout('REGISTRATIE_NIET_GEVONDEN');
   const d = valideerDeelnemerGegevens(body);
+  await controleerEmailDomein(env, d.email);
   const db = env.DB;
 
   // Wat is er veranderd? (enkel de namen van de velden gaan naar het auditlog, nooit de waarden)
@@ -141,6 +145,10 @@ export async function wijzigGegevens(env: Env, g: Gebruiker, deelnemerId: string
         await v(d.schoolAndere), await v(d.functie), await v(d.opmerkingen), await blindeIndex(env, 'email', d.email), dubbelHash,
         d.schoolId ?? null, d.gemeente ?? null, d.leerjaar ?? null, koppeling?.contactId ?? null, koppeling?.persoonId ?? null, deelnemerId,
       ),
+    // Een ander adres: nog niet bevestigd, en een vorige melding "teruggekomen" geldt niet meer.
+    ...(gewijzigd.includes('email')
+      ? [db.prepare(`update deelnemers set email_bevestigd_op = null, email_teruggekomen_op = null where deelnemer_id = ?`).bind(deelnemerId)]
+      : []),
     audit(env, g, 'deelnemers', deelnemerId, 'GEGEVENS_GEWIJZIGD', { velden: gewijzigd }, ip),
   ]);
   return { ok: true, gewijzigd };

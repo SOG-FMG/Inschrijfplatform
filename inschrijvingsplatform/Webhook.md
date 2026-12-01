@@ -163,6 +163,26 @@ Werkt de webhook weer, stuur dan de bevestigingen die niet vertrokken opnieuw:
 
 De mail bevat een **nieuwe** persoonlijke link. De vorige link vervalt pas als de nieuwe mail echt vertrokken is. Enkel organisatoren (schrijfrechten op het evenement) kunnen dit; elke verzending staat in het auditlog.
 
+## E. Teruggekomen mails melden (optioneel)
+
+Kwam een mail niet aan (fout adres), dan krijgt de gedeelde mailbox een melding *Onbestelbaar* / *Undeliverable*. Een tweede flow kan die doorsturen naar het platform. Bij *Bevestiging opnieuw* zie je die ouders dan onder **Mail teruggekomen: adres verbeteren**, en bij *Gegevens aanpassen* staat een waarschuwing.
+
+**Zonder deze flow werkt de rest gewoon**: het tikfout-voorstel, de naamcontrole, de controle van het domein en *Adres niet bevestigd* (de ouder opende nog geen link uit een mail).
+
+> **Licentie:** de actie **HTTP** is in Power Automate een Premium-connector. Zonder Premium-licentie kan deze flow niet gebouwd worden.
+
+1. **Trigger** *Office 365 Outlook → When a new email arrives in a shared mailbox (V2)*, postvak `freinetmiddenschool@leerling.gent.be`, map *Inbox*.
+2. **Condition** (Or): *Subject* contains `Onbestelbaar`, of `Undeliverable`, of `Niet bezorgd`.
+3. **If yes → HTTP**: methode `POST`, URI `https://<adres van de API>/api/mail/teruggekomen`, header `Content-Type: application/json`, body:
+
+   ```json
+   { "sleutel": "<zelfde waarde als MAIL_WEBHOOK_SLEUTEL>", "onderwerp": "@{triggerOutputs()?['body/subject']}", "tekst": "@{triggerOutputs()?['body/body']}" }
+   ```
+
+4. **Secure inputs/outputs** aan bij de trigger en de HTTP-actie.
+
+Het platform zoekt de e-mailadressen in de tekst en markeert enkel actieve inschrijvingen met precies dat adres. Een verkeerde sleutel geeft *404* en verandert niets. Het antwoord is `{ "ok": true, "gemarkeerd": <aantal> }`.
+
 ## Logboek
 
 Noteer hier wanneer webhook of sleutel wijzigt, **zonder** de waarden zelf.

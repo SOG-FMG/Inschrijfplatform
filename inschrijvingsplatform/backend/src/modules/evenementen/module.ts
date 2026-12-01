@@ -1,4 +1,6 @@
 import { sha256 } from '../../crypto/versleuteling';
+import { juisteSleutel, markeerEmailBevestigd, meldTeruggekomen } from './emailstatus';
+import { controleerEmailDomein } from '../../kern/emaildomein';
 import { anonimiseerEvenement, anonimiseerVerlopenEvenementen, deelnemerslijst, kenSessieToe, koppelBestaandeDeelnemers, schrijfUit, verplaatsDagdeel, zetKomtNiet } from './beheer';
 import { meldAf, voorinvulling } from './uitnodigingen';
 import { publiekEvenement } from './evenement';
@@ -84,6 +86,8 @@ export default defineModule({
         // Honeypot ingevuld → doen alsof het lukte, maar niets bewaren
         if (invoer.website) return json({ referentie: 'OK' }, 201);
         if (!(await controleerTurnstile(env, invoer.turnstileToken, ctx.ip))) return botcontroleMislukt();
+        // Kan dit adres mail ontvangen? Enkel het domein wordt opgezocht; bij twijfel gaat de inschrijving door.
+        await controleerEmailDomein(env, invoer.deelnemer.email);
 
         const token = nieuwToken();
         const checkinToken = nieuwToken();
@@ -161,6 +165,8 @@ export default defineModule({
       async handler({ env, request, params }) {
         const dn = await env.DB.prepare(`select 1 as ok from deelnemers where checkin_token = ? and geanonimiseerd_op is null`).bind(params.token).first();
         if (!dn) return nietGevonden();
+        // Deze afbeelding staat enkel in mails: wordt ze geladen, dan kwam de mail aan.
+        await markeerEmailBevestigd(env, 'checkin_token', params.token);
         const versie = leesVersie(new URL(request.url).searchParams.get('v')) ?? 1;
         return new Response(await qrPng(checkinUrl({ basisUrl: basisUrl(env), token: params.token, versie })), {
           headers: { 'Content-Type': 'image/png', 'Cache-Control': 'private, max-age=3600', 'Content-Security-Policy': "default-src 'none'" },
@@ -191,8 +197,11 @@ export default defineModule({
       methode: 'GET',
       pad: '/registraties/:token:token',
       toegang: 'publiek',
-      async handler({ env, params }) {
-        const r = await registratieViaToken(env, await sha256(params.token));
+      async handler({ env, params, request }) {
+        const hash = await sha256(params.token);
+        // ?m=1: geopend via de link in een mail (niet via de bevestiging op het scherm), dus het adres werkt.
+        if (new URL(request.url).searchParams.get('m') === '1') await markeerEmailBevestigd(env, 'beheer_token_hash', hash);
+        const r = await registratieViaToken(env, hash);
         return r ?? json({ fout: 'REGISTRATIE_NIET_GEVONDEN', melding: 'Deze inschrijving werd niet gevonden of is al geannuleerd.' }, 404);
       },
     },
@@ -396,6 +405,19 @@ export default defineModule({
         const r = await kenSessieToe(ctx.env, ctx.gebruiker, ctx.params.id, body.sessieId, body?.forceer === true);
         if (body?.verwittig !== false) await verwittigNaWijzigingDoorSchool(ctx.env, ctx, ctx.params.id);
         return r;
+      },
+    },
+    // Onbestelbaar bericht, gemeld door de Power Automate-flow op de gedeelde mailbox (Webhook.md, deel E).
+    // Zonder die flow wordt deze route gewoon niet gebruikt; de rest van de e-mailcontrole werkt ook zo.
+    {
+      methode: 'POST',
+      pad: '/mail/teruggekomen',
+      toegang: 'publiek',
+      async handler(ctx) {
+        const body = await ctx.leesJson(64 * 1024);
+        if (!(await juisteSleutel(ctx.env, body?.sleutel))) return nietGevonden();
+        const tekst = [body?.onderwerp, body?.tekst].filter((x) => typeof x === 'string').join(' ');
+        return json({ ok: true, gemarkeerd: await meldTeruggekomen(ctx.env, tekst) });
       },
     },
     // Gegevens van één inschrijving: lezen, aanpassen, verwijderen (anonimiseren), opt-out van het e-mailadres
