@@ -4,6 +4,7 @@ import { LesjeKiezer } from '../components/LesjeKiezer';
 import { download, maakXlsx } from './excel';
 import { PersoonGegevens } from './PersoonGegevens';
 import { datum, datumTijd, foutTekst, Link, Melding, Venster } from './ui';
+import { ZoekKies } from './ZoekKies';
 
 /**
  * Overzicht van één evenement (Dashboard → evenement → Overzicht): wie schreef vooraf in, wie schreef in, wanneer,
@@ -138,7 +139,7 @@ export function EvenementOverzicht({ evenementId, profiel }: { evenementId: stri
       {rapport !== 'dubbels' && (
         <div className="d-werkbalk">
           <input type="search" placeholder="Zoeken op kind, ouder, e-mail, gemeente of school…" aria-label="Zoeken" value={f.zoek} onChange={(e) => zet({ zoek: e.target.value })} />
-          <Kies label="School" waarde={f.school} opties={opties.scholen} onKies={(school) => zet({ school })} />
+          <ZoekKies label="School" leeg="School: alle" waarde={f.school} opties={opties.scholen.map((s) => ({ waarde: s, label: s }))} onKies={(school) => zet({ school })} />
           <Kies label="Leerjaar" waarde={f.leerjaar} opties={opties.leerjaren} onKies={(leerjaar) => zet({ leerjaar })} />
           <Kies label="Moment" waarde={f.moment} opties={opties.momenten} onKies={(moment) => zet({ moment })} />
           <Kies label="Lesje" waarde={f.lesje} opties={opties.lesjes} onKies={(lesje) => zet({ lesje })} />

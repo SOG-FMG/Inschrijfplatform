@@ -4,6 +4,8 @@ import { api } from '../../services/api';
 import type { PersoonControle } from '../../services/beheerApi';
 import type { School } from '../../types';
 import { koppelSchool, type Suggestie, type Zekerheid } from './importlogica';
+import { Melding } from '../ui';
+import { ZoekKies } from '../ZoekKies';
 
 /** Stappen die elke import van leerlingen deelt: scholen koppelen aan de officiële lijst, en kinderen nakijken. */
 
@@ -65,19 +67,13 @@ export function ScholenKoppelen({ keuzes, scholen, onWijzig }: { keuzes: SchoolK
                 <td className="getal">{k.aantal}</td>
                 <td><span className={`d-badge d-badge--${k.zekerheid === 'zeker' ? 'gepubliceerd' : k.zekerheid === 'twijfel' ? 'concept' : 'gesloten'}`}>{k.zekerheid}</span></td>
                 <td>
-                  <select aria-label={`School voor ${k.tekst}`} value={k.keuze}
-                    onChange={(e) => onWijzig(keuzes.map((x) => (x.tekst === k.tekst ? { ...x, keuze: e.target.value } : x)))}>
-                    <option value="">Kies…</option>
-                    {k.suggesties.length > 0 && (
-                      <optgroup label="Voorstellen">
-                        {k.suggesties.map((s) => <option key={s.school.id} value={s.school.id}>{schoolLabel(s.school)} ({Math.round(s.score * 100)}%)</option>)}
-                      </optgroup>
-                    )}
-                    <option value={ANDERE}>Niet in de lijst (tekst bewaren)</option>
-                    <optgroup label="Alle scholen">
-                      {scholen.map((s) => <option key={s.id} value={s.id}>{schoolLabel(s)}</option>)}
-                    </optgroup>
-                  </select>
+                  <ZoekKies label={`School voor ${k.tekst}`} waarde={k.keuze} leeg="Kies…"
+                    onKies={(keuze) => onWijzig(keuzes.map((x) => (x.tekst === k.tekst ? { ...x, keuze } : x)))}
+                    opties={[
+                      ...k.suggesties.map((s) => ({ waarde: s.school.id, label: `${schoolLabel(s.school)} – voorstel ${Math.round(s.score * 100)}%` })),
+                      ...scholen.filter((s) => !k.suggesties.some((x) => x.school.id === s.id)).map((s) => ({ waarde: s.id, label: schoolLabel(s) })),
+                      { waarde: ANDERE, label: 'Niet in de lijst (tekst bewaren)', vast: true },
+                    ]} />
                 </td>
               </tr>
             ))}
@@ -85,6 +81,18 @@ export function ScholenKoppelen({ keuzes, scholen, onWijzig }: { keuzes: SchoolK
         </table>
       </div>
     </>
+  );
+}
+
+/** Waarschuwing als het bestand beschadigde letters bevat (zie kapotteWoorden). */
+export function KapotteTekens({ woorden }: { woorden: string[] }) {
+  if (!woorden.length) return null;
+  return (
+    <Melding soort="let-op">
+      <strong>Dit bestand is beschadigd: letters met een accent zijn verloren gegaan.</strong> Importeer liever niet, want namen komen dan fout
+      in het platform (bv. "Zoë" wordt "Zo"). Exporteer het bestand opnieuw uit de bron en bewaar het niet opnieuw in een andere editor.
+      Voorbeelden: <span className="pii">{woorden.slice(0, 8).join(', ')}{woorden.length > 8 && ` … (${woorden.length} in totaal)`}</span>
+    </Melding>
   );
 }
 

@@ -570,3 +570,16 @@
 .c-vermeldingen { border-top: 1px solid var(--d-rand); padding-top: 6px; margin-top: 8px; }
 .c-vermeldingen h3 { margin-top: .3em; }
 .d-tabel td input:not([type='checkbox']):not([type='radio']) { font: inherit; padding: 3px 6px; border: 1px solid var(--d-rand); border-radius: 3px; background: var(--vlak); color: inherit; width: 100%; min-width: 8em; }
+
+/* Keuzelijst met zoekveld (ZoekKies) */
+.zoekkies { display: inline-block; max-width: 100%; }
+.zoekkies input { font: inherit; width: 22em; max-width: 100%; padding: 5px 8px; border: 1px solid var(--d-rand); border-radius: 4px; background: var(--vlak); color: inherit; text-overflow: ellipsis; }
+.zoekkies__lijst {
+  position: fixed; z-index: 50; margin: 0; padding: 4px; list-style: none; overflow-y: auto; box-sizing: border-box;
+  background: var(--vlak); border: 1px solid var(--d-rand); border-radius: 6px; box-shadow: 0 8px 24px rgb(0 0 0 / .16);
+}
+.zoekkies__optie { padding: 6px 8px; border-radius: 4px; line-height: 1.35; overflow-wrap: break-word; cursor: pointer; }
+.zoekkies__optie[aria-selected='true'] { font-weight: 600; }
+.zoekkies__optie--actief { background: var(--primair-licht); }
+.zoekkies__info { padding: 6px 8px; color: var(--tekst-zacht); font-size: .9em; }
+.d-tabel .zoekkies, .d-tabel .zoekkies input { min-width: 22em; max-width: none; }

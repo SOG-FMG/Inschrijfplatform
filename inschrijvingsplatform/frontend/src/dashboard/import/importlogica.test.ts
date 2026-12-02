@@ -1,7 +1,7 @@
 // Verzonnen gegevens in het formaat van een Microsoft Forms-export; nooit echte inschrijvingen in tests.
 import { describe, expect, test } from 'vitest';
 import type { School } from '../../types';
-import { herkenDatumvorm, koppelSchool, leesCsv, leesDatum, schoon, stelKoppelingVoor } from './importlogica';
+import { decodeer, herkenDatumvorm, kapotteWoorden, koppelSchool, leesCsv, leesDatum, schoon, stelKoppelingVoor } from './importlogica';
 
 const CSV = [
   'ID;Begintijd;Tijd van voltooien;E-mail;Naam;Tijd van laatste wijziging;Naam + Voornaam kind;Informatie gewenst voor�;Huidige school;Huidige klas;Mailadres�;Telefoonnummer�;Specifieke vragen of opmerkingen?',
@@ -32,6 +32,19 @@ describe('CSV', () => {
     expect(kolommen[k.telefoon!]).toBe('Telefoonnummer');
     expect(kolommen[k.opmerkingen!]).toBe('Specifieke vragen of opmerkingen?');
     expect(kolommen[k.ingediendOp!]).toBe('Tijd van voltooien');
+  });
+});
+
+describe('tekenset', () => {
+  test('UTF-8 (met BOM) en Windows-1252 geven dezelfde tekst', () => {
+    const utf8 = new TextEncoder().encode('\uFEFFZoë;Coupé');
+    const ansi = new Uint8Array([0x5a, 0x6f, 0xeb, 0x3b, 0x43, 0x6f, 0x75, 0x70, 0xe9]);
+    expect(decodeer(utf8.buffer as ArrayBuffer)).toBe('Zoë;Coupé');
+    expect(decodeer(ansi.buffer as ArrayBuffer)).toBe('Zoë;Coupé');
+    expect(kapotteWoorden('Zoë;Coupé')).toEqual([]);
+  });
+  test('verloren letters worden gemeld, elk woord één keer', () => {
+    expect(kapotteWoorden('Coup\uFFFD;Rosa\r\nZo\uFFFD;Lo\uFFFDc Test;Zo\uFFFD')).toEqual(['Coup\uFFFD', 'Zo\uFFFD', 'Lo\uFFFDc']);
   });
 });
 

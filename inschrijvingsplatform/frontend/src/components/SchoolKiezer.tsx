@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useState, type KeyboardEvent } from 'react';
 import { api } from '../services/api';
 import type { School } from '../types';
 import { Tekstveld } from './Velden';
+import { zoekvorm } from './zoeken';
 
 interface Props {
   tekst: string;
@@ -32,15 +33,15 @@ export function SchoolKiezer({ tekst, onWijzig, fout, label = 'Huidige school' }
     api.haalScholen().then(setScholen).catch(() => setScholen([]));
   }, []);
 
-  const items = useMemo(() => scholen.map((s) => ({ school: s, label: schoolLabel(s), laag: schoolLabel(s).toLowerCase() })), [scholen]);
+  const items = useMemo(() => scholen.map((s) => ({ school: s, label: schoolLabel(s), laag: schoolLabel(s).toLowerCase(), zoek: zoekvorm(schoolLabel(s)) })), [scholen]);
   const perLabel = useMemo(() => new Map(items.map((i) => [i.laag, i.school])), [items]);
   const gekozen = perLabel.get(tekst.trim().toLowerCase());
 
   // Alle getypte woorden moeten ergens in de naam of gemeente voorkomen.
   const suggesties = useMemo(() => {
-    const woorden = tekst.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const woorden = zoekvorm(tekst).split(/\s+/).filter(Boolean);
     if (woorden.length === 0) return [];
-    return items.filter((i) => woorden.every((w) => i.laag.includes(w))).slice(0, MAX_SUGGESTIES);
+    return items.filter((i) => woorden.every((w) => i.zoek.includes(w))).slice(0, MAX_SUGGESTIES);
   }, [items, tekst]);
 
   const zichtbaar = open && suggesties.length > 0;

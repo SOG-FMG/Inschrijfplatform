@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { beheerApi, historiekApi, type EvenementKort, type ImportRij, type ImportStatistiek, type Profiel, type UitnodigingOverzicht } from '../services/beheerApi';
-import { decodeer, herkenDatumvorm, leesCsv, leesDatum, splitsNaam, stelKoppelingVoor, VELDEN, type Datumvorm, type Koppeling } from './import/importlogica';
-import { KinderenNakijken, maakSchoolKeuzes, ScholenKoppelen, schoolVan, useScholen, type PersoonNakijk, type SchoolKeuze } from './import/Koppelen';
+import { decodeer, herkenDatumvorm, kapotteWoorden, leesCsv, leesDatum, splitsNaam, stelKoppelingVoor, VELDEN, type Datumvorm, type Koppeling } from './import/importlogica';
+import { KapotteTekens, KinderenNakijken, maakSchoolKeuzes, ScholenKoppelen, schoolVan, useScholen, type PersoonNakijk, type SchoolKeuze } from './import/Koppelen';
 import { duurTekst, TEMPO_UITLEG, wachtPauze } from './mailtempo';
 import { datumTijd, foutTekst, Invoer, Link, Melding } from './ui';
 import { VoorinschrijfFormulieren } from './VoorinschrijfFormulieren';
@@ -227,6 +227,7 @@ export function NieuweImport({ evenementen, evenementId: vast, onKlaar, onAnnule
   const [keuzes, setKeuzes] = useState<SchoolKeuze[]>([]);
   const [naamVolgorde, setNaamVolgorde] = useState<'naam-voornaam' | 'voornaam-naam'>('naam-voornaam');
   const [personen, setPersonen] = useState<PersoonNakijk[] | null>(null);
+  const [kapot, setKapot] = useState<string[]>([]);
   const [fout, setFout] = useState<string | null>(null);
   const [bezig, setBezig] = useState(false);
   const scholen = useScholen((e) => setFout(foutTekst(e)));
@@ -235,7 +236,9 @@ export function NieuweImport({ evenementen, evenementId: vast, onKlaar, onAnnule
 
   async function kies(f: File) {
     setFout(null);
-    const { kolommen, rijen } = leesCsv(decodeer(await f.arrayBuffer()));
+    const tekst = decodeer(await f.arrayBuffer());
+    setKapot(kapotteWoorden(tekst));
+    const { kolommen, rijen } = leesCsv(tekst);
     if (!rijen.length) return setFout('Dit bestand bevat geen rijen.');
     const k = stelKoppelingVoor(kolommen, rijen);
     setBestand({ naam: f.name, kolommen, rijen });
@@ -320,6 +323,7 @@ export function NieuweImport({ evenementen, evenementId: vast, onKlaar, onAnnule
         <label htmlFor="import-bestand">CSV-bestand (puntkomma of komma)</label>
         <input id="import-bestand" type="file" accept=".csv,text/csv" onChange={(e) => e.target.files?.[0] && kies(e.target.files[0])} />
       </div>
+      <KapotteTekens woorden={kapot} />
       <Invoer label="Naam van de import" waarde={naam} onWijzig={setNaam} verplicht placeholder="bv. Voorinschrijvingen 2025-2026" />
       {!vast && (
         <div className="d-veld">

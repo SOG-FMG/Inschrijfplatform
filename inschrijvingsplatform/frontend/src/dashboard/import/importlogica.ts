@@ -20,6 +20,13 @@ export function decodeer(buffer: ArrayBuffer): string {
   return tekst.replace(/^﻿/, '');
 }
 
+/**
+ * Woorden met het vervangteken U+FFFD: het bestand werd ooit met de verkeerde tekenset geopend en zo bewaard,
+ * de oorspronkelijke letter (é, ë, ï …) is dan weg. schoon() laat het teken vallen, dus eerst waarschuwen.
+ */
+export const kapotteWoorden = (tekst: string): string[] =>
+  [...new Set(tekst.match(/[^\s;,"]*\uFFFD[^\s;,"]*/g) ?? [])];
+
 /** Onzichtbare en kapotte tekens (Forms zet die achter sommige kolomnamen en antwoorden). */
 export const schoon = (s: string) =>
   s.replace(/[�​-‍⁠﻿]/g, '').replace(/ /g, ' ').replace(/\s+/g, ' ').trim();

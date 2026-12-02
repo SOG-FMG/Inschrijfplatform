@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { historiekApi, type EvenementKort, type ImportVerslag, type InschrijvingImportRij, type Profiel, type SessiegeverVerslag } from '../services/beheerApi';
-import { decodeer, herkenDatumvorm, leesCsv, schoon, type Datumvorm } from './import/importlogica';
+import { decodeer, herkenDatumvorm, kapotteWoorden, leesCsv, schoon, type Datumvorm } from './import/importlogica';
 import {
   bouwProgramma, heeftKopregel, INS_VELDEN, leesAanwezig, leesDoelgroep, leesTijdsblok, leesTijdstempel, schooljaarVan, stelInsKoppelingVoor,
   type InsKoppeling, type InsVeld,
 } from './import/inschrijvingen';
-import { KinderenNakijken, maakSchoolKeuzes, ScholenKoppelen, schoolVan, useScholen, type PersoonNakijk, type SchoolKeuze } from './import/Koppelen';
+import { KapotteTekens, KinderenNakijken, maakSchoolKeuzes, ScholenKoppelen, schoolVan, useScholen, type PersoonNakijk, type SchoolKeuze } from './import/Koppelen';
 import { datum, foutTekst, Invoer, Link, Melding, Venster } from './ui';
 import { NieuweImport } from './Voorinschrijvingen';
 
@@ -175,6 +175,7 @@ function ImportInschrijvingen({ evenement, naKlaar }: { evenement: EvenementKort
   const [keuzes, setKeuzes] = useState<SchoolKeuze[]>([]);
   const [personen, setPersonen] = useState<PersoonNakijk[] | null>(null);
   const [verslag, setVerslag] = useState<ImportVerslag | null>(null);
+  const [kapot, setKapot] = useState<string[]>([]);
   const [fout, setFout] = useState<string | null>(null);
   const [bezig, setBezig] = useState(false);
   const scholen = useScholen((e) => setFout(foutTekst(e)));
@@ -184,7 +185,9 @@ function ImportInschrijvingen({ evenement, naKlaar }: { evenement: EvenementKort
   async function kies(f: File) {
     setFout(null);
     setVerslag(null);
-    const gelezen = leesCsv(decodeer(await f.arrayBuffer()));
+    const tekst = decodeer(await f.arrayBuffer());
+    setKapot(kapotteWoorden(tekst));
+    const gelezen = leesCsv(tekst);
     let { kolommen, rijen } = gelezen;
     let kop: Bestand['kop'] = 'bestand';
     if (!heeftKopregel(kolommen)) {
@@ -278,6 +281,7 @@ function ImportInschrijvingen({ evenement, naKlaar }: { evenement: EvenementKort
         <label htmlFor="ins-bestand">CSV-bestand</label>
         <input id="ins-bestand" type="file" accept=".csv,text/csv" onChange={(e) => e.target.files?.[0] && kies(e.target.files[0])} />
       </div>
+      <KapotteTekens woorden={kapot} />
 
       {bestand && koppeling && programma && (
         <>
@@ -437,13 +441,16 @@ function ImportSessiegevers({ evenementId }: { evenementId: string }) {
   const [bestand, setBestand] = useState<{ kolommen: string[]; rijen: string[][] } | null>(null);
   const [k, setK] = useState<Record<SgVeld, number | null> | null>(null);
   const [verslag, setVerslag] = useState<SessiegeverVerslag | null>(null);
+  const [kapot, setKapot] = useState<string[]>([]);
   const [fout, setFout] = useState<string | null>(null);
   const [bezig, setBezig] = useState(false);
 
   async function kies(f: File) {
     setFout(null);
     setVerslag(null);
-    const { kolommen, rijen } = leesCsv(decodeer(await f.arrayBuffer()));
+    const tekst = decodeer(await f.arrayBuffer());
+    setKapot(kapotteWoorden(tekst));
+    const { kolommen, rijen } = leesCsv(tekst);
     if (!rijen.length) return setFout('Dit bestand bevat geen rijen.');
     const kl = kolommen.map((c) => c.toLowerCase());
     const genomen = new Set<number>();
@@ -502,6 +509,7 @@ function ImportSessiegevers({ evenementId }: { evenementId: string }) {
         <label htmlFor="sg-bestand">CSV-bestand</label>
         <input id="sg-bestand" type="file" accept=".csv,text/csv" onChange={(e) => e.target.files?.[0] && kies(e.target.files[0])} />
       </div>
+      <KapotteTekens woorden={kapot} />
       {bestand && k && (
         <>
           <div className="d-rij">
