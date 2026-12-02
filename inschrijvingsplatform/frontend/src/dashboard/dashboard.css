@@ -583,3 +583,7 @@
 .zoekkies__optie--actief { background: var(--primair-licht); }
 .zoekkies__info { padding: 6px 8px; color: var(--tekst-zacht); font-size: .9em; }
 .d-tabel .zoekkies, .d-tabel .zoekkies input { min-width: 22em; max-width: none; }
+
+/* Nakijkstap: welke naam blijft */
+.naamkeuze { display: flex; gap: 6px; }
+.naamkeuze input { font: inherit; width: 11em; padding: 2px 6px; border: 1px solid var(--d-rand); border-radius: 4px; background: var(--vlak); color: inherit; }

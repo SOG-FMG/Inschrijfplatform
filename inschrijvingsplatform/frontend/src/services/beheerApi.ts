@@ -112,13 +112,15 @@ export interface ImportRij {
   opmerkingen: string | null;
   /** Bij een twijfel: bestaande persoon, 'rij:<n>' (kind van een eerdere rij) of 'nieuw'. */
   persoonKeuze?: string;
+  /** De naam die het gekozen bestaande kind voortaan krijgt (leeg = de bestaande naam blijft). */
+  persoonNaam?: { voornaam: string; naam: string };
 }
 
 /** Nakijkstap: per rij nieuw of bestaand contact (gezin), en zelfde, twijfel of nieuw kind. */
 export interface PersoonControle {
   contact: 'nieuw' | 'bestaand' | 'geen';
   status: 'zelfde' | 'twijfel' | 'nieuw' | 'geen';
-  kandidaten: { id: string; naam: string }[];
+  kandidaten: { id: string; naam: string; voornaam: string; familienaam: string }[];
 }
 
 export interface UitnodigingOverzicht {

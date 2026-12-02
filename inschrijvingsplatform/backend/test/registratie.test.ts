@@ -1500,7 +1500,7 @@ describe('contacten, personen en uitnodigingen', () => {
     ];
     const c = await api('POST', '/api/beheer/voorinschrijvingen/personen', { rijen });
     expect(c.data.map((r: any) => [r.contact, r.status])).toEqual([['bestaand', 'zelfde'], ['bestaand', 'twijfel'], ['nieuw', 'nieuw']]);
-    expect(c.data[1].kandidaten).toEqual([{ id: expect.any(String), naam: 'Robin Proef' }]);
+    expect(c.data[1].kandidaten).toEqual([{ id: expect.any(String), naam: 'Robin Proef', voornaam: 'Robin', familienaam: 'Proef' }]);
 
     expect((await importeer('B', rijen)).status).toBe(400); // twijfel niet beslist
     const b = await importeer('B', rijen.map((r, i) => (i === 1 ? { ...r, persoonKeuze: 'nieuw' } : r)));
@@ -1515,6 +1515,32 @@ describe('contacten, personen en uitnodigingen', () => {
     const d = await een(`select persoon_id from deelnemers where contact_id = ?`, await contactVan('gezin@example.org'));
     const robin = await een(`select persoon_id from voorinschrijvingen where import_id = ? and klas = '6de leerjaar'`, importA);
     expect(d.persoon_id).toBe(robin.persoon_id);
+  });
+
+  test('import: naam van een bestaand kind verbeteren, ook in de inschrijving', async () => {
+    const rij = { email: 'gezin@example.org', kindVoornaam: 'Robín', kindNaam: 'Proefx' };
+    const k = (await api('POST', '/api/beheer/voorinschrijvingen/personen', { rijen: [rij] })).data[0];
+    expect(k.status).toBe('twijfel');
+    const id = k.kandidaten.find((x: any) => x.voornaam === 'Robin').id;
+    const naamNu = async () => {
+      const d = await een(`select deelnemer_id, dubbel_hash from deelnemers where persoon_id = ?`, id);
+      return { ...d, sleutel: (await een(`select naam_sleutel from personen where persoon_id = ?`, id)).naam_sleutel };
+    };
+    const voor = await naamNu();
+    expect((await importeer('Leeg', [{ ...rij, persoonKeuze: id, persoonNaam: { voornaam: 'Robín', naam: '' } }])).status).toBe(400);
+    const zonder = await importeer('Zonder', [{ ...rij, persoonKeuze: id }]);
+    expect(await naamNu()).toEqual(voor); // geen keuze: de bestaande naam blijft
+    const met = await importeer('Met', [{ ...rij, persoonKeuze: id, persoonNaam: { voornaam: 'Robín', naam: 'Proefx' } }]);
+    expect(met.data).toMatchObject({ nieuweKinderen: 0 });
+    const na = await naamNu();
+    expect(na.sleutel).not.toBe(voor.sleutel);
+    expect(na.dubbel_hash).not.toBe(voor.dubbel_hash);
+    const nu = (await api('POST', '/api/beheer/voorinschrijvingen/personen', { rijen: [rij] })).data[0];
+    expect(nu).toMatchObject({ status: 'zelfde', kandidaten: [{ id, voornaam: 'Robín', familienaam: 'Proefx' }] });
+    // terugzetten voor de volgende tests
+    const terug = await importeer('Terug', [{ email: rij.email, kindVoornaam: 'Robiin', kindNaam: 'Proefx', persoonKeuze: id, persoonNaam: { voornaam: 'Robin', naam: 'Proef' } }]);
+    expect(await naamNu()).toEqual(voor);
+    for (const x of [zonder, met, terug]) await api('DELETE', `/api/beheer/voorinschrijvingen/importen/${x.data.importId}`);
   });
 
   test('uitnodigen: één mail per gezin met een link per kind; al ingeschreven niet; vooraf ingevuld; link één keer', async () => {

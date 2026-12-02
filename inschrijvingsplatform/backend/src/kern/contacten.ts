@@ -225,7 +225,7 @@ export interface RijPlan {
   contact: 'nieuw' | 'bestaand' | 'geen';
   status: 'zelfde' | 'twijfel' | 'nieuw' | 'geen';
   /** Kandidaten bij twijfel: bestaande personen, of 'rij:<n>' voor een persoon van een eerdere rij in dit bestand. */
-  kandidaten: { id: string; naam: string }[];
+  kandidaten: { id: string; naam: string; voornaam: string; familienaam: string }[];
   /** Uiteindelijke keuze (na persoonKeuze): bestaande persoon, 'rij:<n>', of 'nieuw'. */
   persoon?: string;
   sleutel?: string;
@@ -264,7 +264,7 @@ export async function planPersonen(env: Env, rijen: PersoonInvoer[], metKeuzes: 
     const p: RijPlan = {
       contact: contactId ? 'bestaand' : 'nieuw',
       status: h.status,
-      kandidaten: h.kandidaten.map((k) => ({ id: k.persoonId, naam: volledigeNaam(k) })),
+      kandidaten: h.kandidaten.map((k) => ({ id: k.persoonId, naam: volledigeNaam(k), voornaam: k.voornaam ?? '', familienaam: k.naam ?? '' })),
       sleutel,
       emailSleutel: es,
     };

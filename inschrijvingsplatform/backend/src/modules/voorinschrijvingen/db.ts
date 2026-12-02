@@ -7,6 +7,7 @@ import { verstuur } from '../../mail';
 import { uitnodigingsmail } from '../evenementen/mails';
 import type { Env } from '../../types';
 import { ValidatieFout } from '../../validatie';
+import { wijzigNamenStmts, type Naam } from './namen';
 import { aantalTeVersturen, maakUitnodigingen, markeerVerstuurd, teVersturen, uitnodigingStatus } from '../evenementen/uitnodigingen';
 
 /** Eén rij zoals de frontend ze stuurt, na het koppelen van kolommen en scholen. */
@@ -24,6 +25,8 @@ export interface ImportRij {
   opmerkingen?: string | null;
   /** Bij een twijfel: id van de bestaande persoon, 'rij:<n>' (persoon van een eerdere rij in dit bestand) of 'nieuw'. */
   persoonKeuze?: string | null;
+  /** Bij een gekozen bestaand kind: de naam die het voortaan krijgt. Leeg = de bestaande naam blijft. */
+  persoonNaam?: { voornaam?: string | null; naam?: string | null } | null;
 }
 
 export const MAX_RIJEN = 5000;
@@ -85,6 +88,15 @@ export async function importeer(env: Env, g: Gebruiker, body: any, ip: string | 
   const invoer = rijen.map((r) => ({ ...persoonInvoer(r), telefoon: tekst(r.telefoon, 40) }));
   const plannen = await planPersonen(env, invoer, true);
   const personen = await bewaarPersonenStmts(env, invoer, plannen);
+  const namen = new Map<string, Naam>();
+  rijen.forEach((r, i) => {
+    const p = plannen[i];
+    if (!r.persoonNaam || p.status !== 'twijfel' || !p.persoon || p.persoon === 'nieuw' || p.persoon.startsWith('rij:')) return;
+    const voornaam = tekst(r.persoonNaam.voornaam, 100);
+    const naam = tekst(r.persoonNaam.naam, 100);
+    if (!voornaam || !naam) throw new ValidatieFout({ rijen: `Rij ${i + 1}: vul de voornaam en de naam van het kind in.` });
+    namen.set(p.persoon, { voornaam, naam });
+  });
 
   const importId = crypto.randomUUID();
   const rijData = [];
@@ -113,6 +125,7 @@ export async function importeer(env: Env, g: Gebruiker, body: any, ip: string | 
     env.DB.prepare(`insert into voorinschrijvingen_importen (import_id, naam, bestandsnaam, aantal, created_by, evenement_id) values (?, ?, ?, ?, ?, ?)`)
       .bind(importId, naam, tekst(body?.bestandsnaam, 200), rijen.length, g.gebruikerId, evenementId),
     ...personen.stmts,
+    ...(await wijzigNamenStmts(env, g, namen, ip)),
   ];
   const perDeel = <T>(lijst: T[], n: number) => Array.from({ length: Math.ceil(lijst.length / n) }, (_, i) => lijst.slice(i * n, i * n + n));
   for (const deel of perDeel(rijData, 400)) {

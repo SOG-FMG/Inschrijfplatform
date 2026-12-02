@@ -5,6 +5,7 @@ import type { PersoonControle } from '../../services/beheerApi';
 import type { School } from '../../types';
 import { koppelSchool, type Suggestie, type Zekerheid } from './importlogica';
 import { Melding } from '../ui';
+import { stelNaamVoor, type Naam } from './namen';
 import { ZoekKies } from '../ZoekKies';
 
 /** Stappen die elke import van leerlingen deelt: scholen koppelen aan de officiële lijst, en kinderen nakijken. */
@@ -96,11 +97,30 @@ export function KapotteTekens({ woorden }: { woorden: string[] }) {
   );
 }
 
-export type PersoonNakijk = PersoonControle & { keuze: string };
+/** nieuweNaam: het gekozen bestaande kind krijgt deze naam; zonder blijft de bestaande naam. */
+export type PersoonNakijk = PersoonControle & { keuze: string; nieuweNaam?: Naam };
+
+/** Keuze gemaakt, en de naam volledig als die vervangen wordt. */
+export const isBeslist = (p: PersoonNakijk) => !!p.keuze && (!p.nieuweNaam || (!!p.nieuweNaam.voornaam.trim() && !!p.nieuweNaam.naam.trim()));
 
 /** Samenvatting van de nakijkstap en een keuze per twijfel (zelfde kind als … of een ander kind). */
-export function KinderenNakijken({ personen, naam, onWijzig }: { personen: PersoonNakijk[]; naam: (rij: number) => string; onWijzig: (p: PersoonNakijk[]) => void }) {
-  const open = personen.filter((p) => p.status === 'twijfel' && !p.keuze).length;
+export function KinderenNakijken({ personen, naam, naamUitBestand, onWijzig }: {
+  personen: PersoonNakijk[]; naam: (rij: number) => string;
+  /** Met deze functie kan je per twijfel kiezen welke naam behouden blijft. */
+  naamUitBestand?: (rij: number) => Naam;
+  onWijzig: (p: PersoonNakijk[]) => void;
+}) {
+  const zet = (rij: number, deel: Partial<PersoonNakijk>) => onWijzig(personen.map((x, j) => (j === rij ? { ...x, ...deel } : x)));
+  const voorstel = (rij: number, keuze: string) => {
+    const k = personen[rij].kandidaten.find((x) => x.id === keuze);
+    return k && naamUitBestand && !keuze.startsWith('rij:') ? stelNaamVoor({ voornaam: k.voornaam, naam: k.familienaam }, naamUitBestand(rij)) : null;
+  };
+  // Ontbreken bij het bestaande kind enkel letters met een accent, dan staat de naam uit het bestand al gekozen.
+  const kies = (rij: number, keuze: string) => {
+    const v = voorstel(rij, keuze);
+    zet(rij, { keuze, nieuweNaam: v?.accentVerloren ? v.voorstel : undefined });
+  };
+  const open = personen.filter((p) => p.status === 'twijfel' && !isBeslist(p)).length;
   const aantal = (f: (p: PersoonNakijk) => boolean) => personen.filter(f).length;
   return (
     <>
@@ -113,14 +133,14 @@ export function KinderenNakijken({ personen, naam, onWijzig }: { personen: Perso
       {personen.some((p) => p.status === 'twijfel') && (
         <div className="d-tabelvak">
           <table className="d-tabel d-tabel--compact">
-            <thead><tr><th className="getal">Rij</th><th>Kind in het bestand</th><th>Lijkt op</th></tr></thead>
+            <thead><tr><th className="getal">Rij</th><th>Kind in het bestand</th><th>Lijkt op</th>{naamUitBestand && <th>Welke naam blijft</th>}</tr></thead>
             <tbody>
               {personen.map((p, i) => p.status !== 'twijfel' ? null : (
                 <tr key={i}>
                   <td className="getal">{i + 1}</td>
                   <td className="pii">{naam(i)}</td>
                   <td>
-                    <select aria-label={`Rij ${i + 1}`} value={p.keuze} onChange={(e) => onWijzig(personen.map((x, j) => (j === i ? { ...x, keuze: e.target.value } : x)))}>
+                    <select aria-label={`Rij ${i + 1}`} value={p.keuze} onChange={(e) => kies(i, e.target.value)}>
                       <option value="">Kies…</option>
                       {p.kandidaten.map((k) => (
                         <option key={k.id} value={k.id}>
@@ -130,6 +150,27 @@ export function KinderenNakijken({ personen, naam, onWijzig }: { personen: Perso
                       <option value="nieuw">Een ander kind (broer of zus)</option>
                     </select>
                   </td>
+                  {naamUitBestand && (
+                    <td className="pii">
+                      {voorstel(i, p.keuze) && (
+                        <span className="naamkeuze">
+                          <select aria-label={`Welke naam blijft, rij ${i + 1}`} value={p.nieuweNaam ? 'bestand' : 'bestaand'}
+                            onChange={(e) => zet(i, { nieuweNaam: e.target.value === 'bestand' ? voorstel(i, p.keuze)!.voorstel : undefined })}>
+                            <option value="bestaand">Bestaande naam (rechts)</option>
+                            <option value="bestand">Naam uit het bestand (links)</option>
+                          </select>
+                          {p.nieuweNaam && (
+                            <>
+                              <input aria-label={`Voornaam, rij ${i + 1}`} placeholder="Voornaam" maxLength={100} value={p.nieuweNaam.voornaam}
+                                onChange={(e) => zet(i, { nieuweNaam: { ...p.nieuweNaam!, voornaam: e.target.value } })} />
+                              <input aria-label={`Naam, rij ${i + 1}`} placeholder="Naam" maxLength={100} value={p.nieuweNaam.naam}
+                                onChange={(e) => zet(i, { nieuweNaam: { ...p.nieuweNaam!, naam: e.target.value } })} />
+                            </>
+                          )}
+                        </span>
+                      )}
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

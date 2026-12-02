@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { beheerApi, historiekApi, type EvenementKort, type ImportRij, type ImportStatistiek, type Profiel, type UitnodigingOverzicht } from '../services/beheerApi';
 import { decodeer, herkenDatumvorm, kapotteWoorden, leesCsv, leesDatum, splitsNaam, stelKoppelingVoor, VELDEN, type Datumvorm, type Koppeling } from './import/importlogica';
-import { KapotteTekens, KinderenNakijken, maakSchoolKeuzes, ScholenKoppelen, schoolVan, useScholen, type PersoonNakijk, type SchoolKeuze } from './import/Koppelen';
+import { isBeslist, KapotteTekens, KinderenNakijken, maakSchoolKeuzes, ScholenKoppelen, schoolVan, useScholen, type PersoonNakijk, type SchoolKeuze } from './import/Koppelen';
 import { duurTekst, TEMPO_UITLEG, wachtPauze } from './mailtempo';
 import { datumTijd, foutTekst, Invoer, Link, Melding } from './ui';
 import { VoorinschrijfFormulieren } from './VoorinschrijfFormulieren';
@@ -255,7 +255,7 @@ export function NieuweImport({ evenementen, evenementId: vast, onKlaar, onAnnule
   }, [bestand, scholen, koppeling?.school]);
 
   const openTwijfels = keuzes.filter((k) => !k.keuze).length;
-  const openPersonen = personen?.filter((p) => p.status === 'twijfel' && !p.keuze).length ?? 0;
+  const openPersonen = personen?.filter((p) => p.status === 'twijfel' && !isBeslist(p)).length ?? 0;
 
   // Naam en voornaam van het kind: uit twee kolommen, of gesplitst uit één kolom.
   const kind = (r: string[]) => {
@@ -300,7 +300,7 @@ export function NieuweImport({ evenementen, evenementId: vast, onKlaar, onAnnule
         email: leeg(waarde(r, 'email')),
         telefoon: leeg(waarde(r, 'telefoon')),
         opmerkingen: leeg(waarde(r, 'opmerkingen')),
-        ...(personen?.[i]?.status === 'twijfel' ? { persoonKeuze: personen[i].keuze } : {}),
+        ...(personen?.[i]?.status === 'twijfel' ? { persoonKeuze: personen[i].keuze, persoonNaam: personen[i].nieuweNaam } : {}),
       };
     });
     try {
@@ -405,6 +405,7 @@ export function NieuweImport({ evenementen, evenementId: vast, onKlaar, onAnnule
             <button type="button" className="d-knop d-knop--secundair" onClick={kijkKinderenNa}>Kinderen nakijken</button>
           ) : (
             <KinderenNakijken personen={personen} onWijzig={setPersonen}
+              naamUitBestand={(i) => { const k = kind(bestand.rijen[i]); return { voornaam: k.kindVoornaam ?? '', naam: k.kindNaam ?? '' }; }}
               naam={(i) => [kind(bestand.rijen[i]).kindVoornaam, kind(bestand.rijen[i]).kindNaam].filter(Boolean).join(' ')} />
           )}
         </>
