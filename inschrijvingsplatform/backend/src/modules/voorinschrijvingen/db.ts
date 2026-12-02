@@ -7,6 +7,7 @@ import { verstuur } from '../../mail';
 import { uitnodigingsmail } from '../evenementen/mails';
 import type { Env } from '../../types';
 import { ValidatieFout } from '../../validatie';
+import { ZELFDE_KIND } from './lijst';
 import { wijzigNamenStmts, type Naam } from './namen';
 import { aantalTeVersturen, maakUitnodigingen, markeerVerstuurd, teVersturen, uitnodigingStatus } from '../evenementen/uitnodigingen';
 
@@ -189,6 +190,7 @@ export async function anonimiseer(env: Env, g: Gebruiker, importId: string, ip: 
        where import_id = ?`,
     ).bind(importId),
     env.DB.prepare(`delete from uitnodigingen where bron = ?`).bind(bron(importId)),
+    env.DB.prepare(`delete from voorinschrijvingen_koppelingen where voorinschrijving_id in (select id from voorinschrijvingen where import_id = ?)`).bind(importId),
     // Een formulier dat in deze import verzamelt, gaat dicht: nieuwe inzendingen zouden niet meer te koppelen zijn.
     env.DB.prepare(`update voorinschrijvingen_formulieren set open = 0 where import_id = ?`).bind(importId),
     env.DB.prepare(`update voorinschrijvingen_importen set geanonimiseerd_op = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') where import_id = ?`).bind(importId),
@@ -239,7 +241,7 @@ export async function statistieken(env: Env) {
            (select count(distinct email_hash) from voorinschrijvingen where import_id = ?1 and email_hash is not null) as adressen,
            (select count(distinct persoon_id) from voorinschrijvingen where import_id = ?1 and persoon_id is not null) as kinderen,
            (select count(distinct v.persoon_id) from voorinschrijvingen v
-              where v.import_id = ?1 and exists (select 1 from deelnemers d where d.persoon_id = v.persoon_id and d.status = 'actief')) as kinderenIngeschreven`,
+              where v.import_id = ?1 and exists (select 1 from deelnemers d where d.status = 'actief' and ${ZELFDE_KIND})) as kinderenIngeschreven`,
       ).bind(imp.id),
     ]);
     uit.push({ ...imp, scholen: scholen.results, klassen: klassen.results, maanden: maanden.results, schooljaren: schooljaren.results, controle: controle.results[0] });
@@ -285,7 +287,7 @@ async function teUitnodigen(env: Env, importId: string, evenementId: string) {
   const { results } = await env.DB.prepare(
     `select v.contact_id, v.persoon_id, v.school_id, v.school_andere, v.klas from voorinschrijvingen v
      where v.import_id = ?1 and v.persoon_id is not null
-       and not exists (select 1 from deelnemers d where d.evenement_id = ?2 and d.persoon_id = v.persoon_id and d.status = 'actief')
+       and not exists (select 1 from deelnemers d where d.evenement_id = ?2 and d.status = 'actief' and ${ZELFDE_KIND})
      order by v.ingediend_op`,
   )
     .bind(importId, evenementId)

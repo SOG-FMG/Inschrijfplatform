@@ -1594,6 +1594,49 @@ describe('contacten, personen en uitnodigingen', () => {
     expect((await api('GET', pad)).data).toMatchObject({ afgemeld: 1, verstuurd: 1 });
   });
 
+  test('niet gekoppeld: lijst, koppelen over e-mailadressen heen, ongedaan maken, gegevens aanpassen', async () => {
+    const imp = (await importeer('C', [{ email: 'mama@example.org', kindVoornaam: 'Fien', kindNaam: 'Vandevondele', klas: '6de leerjaar' }])).data.importId;
+    await api('PATCH', `/api/beheer/voorinschrijvingen/importen/${imp}`, { evenementId: evId });
+    const uit = `/api/beheer/voorinschrijvingen/importen/${imp}/uitnodigingen/${evId}`;
+    await api('POST', uit, { soort: 'uitnodiging' });
+    expect((await inschrijven({ email: 'papa@example.org', voornaam: 'Fien', naam: 'Van de Vondele' })).status).toBe(201);
+    const pad = `/api/beheer/voorinschrijvingen/importen/${imp}`;
+    const lees = async () => (await api('GET', `${pad}/lijst`)).data;
+    const l = await lees();
+    const v = l.voorinschrijvingen[0];
+    expect(v).toMatchObject({ voornaam: 'Fien', familienaam: 'Vandevondele', email: 'mama@example.org', deelnemerId: null, zelfdeAdres: [] });
+    const d = l.inschrijvingen.find((x: any) => x.email === 'papa@example.org');
+    const zet = (soort: string) => api('POST', `${pad}/koppelingen`, { koppelingen: [{ id: v.id, deelnemerId: d.id, soort }] });
+
+    expect((await zet('ander')).status).toBe(200);
+    expect((await lees()).afgewezen).toEqual([{ id: v.id, deelnemerId: d.id }]);
+    expect((await zet('zelfde')).status).toBe(200);
+    const na = await lees();
+    expect(na.voorinschrijvingen[0]).toMatchObject({ deelnemerId: d.id, handmatig: true, email: 'mama@example.org' });
+    expect(na.afgewezen).toEqual([]);
+    expect(na.historiek[v.persoonId].map((h: any) => h.soort).sort()).toEqual(['inschrijving', 'voorinschrijving']);
+    expect((await api('GET', uit)).data).toMatchObject({ nogNietIngeschreven: 0, verstuurd: 0, gebruikt: 1 });
+    const s = (await api('GET', '/api/beheer/voorinschrijvingen/statistieken')).data.find((x: any) => x.id === imp);
+    expect(s.controle.kinderenIngeschreven).toBe(1);
+    const o = (await api('GET', `/api/beheer/historiek/evenementen/${evId}/overzicht`)).data;
+    expect(o.voorinschrijvingen.find((x: any) => x.id === v.id).ingeschreven).toBe(true);
+    expect(o.inschrijvingen.find((x: any) => x.id === d.id).voorinschrijving).toBe(true);
+    expect((await zet('los')).status).toBe(200);
+    expect((await api('GET', uit)).data).toMatchObject({ nogNietIngeschreven: 1, verstuurd: 1, gebruikt: 0 });
+    expect((await api('POST', `${pad}/koppelingen`, { koppelingen: [{ id: v.id, deelnemerId: crypto.randomUUID(), soort: 'zelfde' }] })).status).toBe(403);
+
+    // Gegevens aanpassen: eerst de naam, dan het adres (dan wordt de inschrijving vanzelf herkend).
+    const rij = `/api/beheer/voorinschrijvingen/rijen/${v.id}`;
+    const w = { voornaam: 'Fien', familienaam: 'Van de Vondele', email: 'mama@example.org', klas: '5de leerjaar', schoolAndere: 'Dorpsschool', telefoon: '0470 11 22 33', opmerkingen: 'Test' };
+    expect((await api('PATCH', rij, { ...w, email: '' })).data.velden).toHaveProperty('email');
+    expect((await api('PATCH', rij, w)).status).toBe(200);
+    expect((await lees()).voorinschrijvingen[0]).toMatchObject({ ...w, persoonId: v.persoonId, school: 'Dorpsschool' });
+    expect((await api('PATCH', rij, { ...w, email: 'papa@example.org' })).status).toBe(200);
+    expect((await lees()).voorinschrijvingen[0]).toMatchObject({ email: 'papa@example.org', deelnemerId: d.id, handmatig: false });
+    expect((await api('GET', uit)).data).toMatchObject({ nogNietIngeschreven: 0, verstuurd: 0 });
+    await api('DELETE', pad);
+  });
+
   test('anonimiseren verbreekt de koppeling; de kern ruimt ongebruikte contacten en personen op', async () => {
     expect((await api('POST', `/api/beheer/voorinschrijvingen/importen/${importB}/anonimiseer`)).status).toBe(200);
     expect(await een(`select count(*) as n from uitnodigingen where bron = ?`, `voorinschrijvingen:${importB}`)).toEqual({ n: 0 });

@@ -16,7 +16,7 @@ import { schooljaarVan } from './importeren';
 const json = (x: unknown) => JSON.stringify(x);
 
 /** Evenementen die deze medewerker mag lezen (zelfde regels als controleerToegang). */
-async function leesbareEvenementen(env: Env, g: Gebruiker) {
+export async function leesbareEvenementen(env: Env, g: Gebruiker) {
   const { results } = await env.DB.prepare(
     `select e.evenement_id as id, e.titel, e.start_datum as start from evenementen e
      where ?1 = 'platformbeheerder'
@@ -40,7 +40,7 @@ export async function overzicht(env: Env, g: Gebruiker, evenementId: string, ip:
   const ev = leesbaar.get(evenementId);
   if (!ev) throw new DbFout('GEEN_TOEGANG');
 
-  const [deelnemers, inschrijvingen, voorinschrijvingen] = await db.batch<any>([
+  const [deelnemers, inschrijvingen, voorinschrijvingen, gekoppeld] = await db.batch<any>([
     db.prepare(
       `select d.deelnemer_id, d.persoon_id, d.contact_id, d.voornaam_enc, d.naam_enc, d.created_at, d.leerjaar, d.status, d.geanonimiseerd_op,
               d.school_id, coalesce(s.naam || coalesce(' (' || s.gemeente || ')', ''), '') as school, d.school_andere_enc, gr.naam as doelgroep,
@@ -63,8 +63,17 @@ export async function overzicht(env: Env, g: Gebruiker, evenementId: string, ip:
        from voorinschrijvingen v ${VOORINSCHRIJVING_JOIN} left join scholen s on s.school_id = v.school_id
        where ${VOORINSCHRIJVING_EVENEMENT} = ?`,
     ).bind(evenementId),
+    // Door een medewerker gekoppeld (module voorinschrijvingen, "Niet gekoppeld").
+    db.prepare(
+      `select k.voorinschrijving_id, k.deelnemer_id, v.persoon_id, d.status from voorinschrijvingen_koppelingen k
+       join deelnemers d on d.deelnemer_id = k.deelnemer_id join voorinschrijvingen v on v.id = k.voorinschrijving_id
+       where d.evenement_id = ? and k.soort = 'zelfde'`,
+    ).bind(evenementId),
   ]);
 
+  const koppelActief = (gekoppeld.results as any[]).filter((k) => k.status === 'actief');
+  const viaKoppeling = new Set(koppelActief.flatMap((k) => [k.voorinschrijving_id, k.persoon_id].filter(Boolean) as string[]));
+  const deelnemersGekoppeld = new Set((gekoppeld.results as any[]).map((k) => k.deelnemer_id as string));
   const perDeelnemer = new Map<string, any[]>();
   for (const i of inschrijvingen.results as any[]) perDeelnemer.set(i.deelnemer_id, [...(perDeelnemer.get(i.deelnemer_id) ?? []), i]);
   const ingeschrevenPersonen = new Set((deelnemers.results as any[]).filter((d) => d.status === 'actief' && d.persoon_id).map((d) => d.persoon_id as string));
@@ -93,7 +102,7 @@ export async function overzicht(env: Env, g: Gebruiker, evenementId: string, ip:
         lesjes: eigen.filter((i) => i.sessie_id).map((i) => ({
           id: i.sessie_id, tijdsblok: i.tijdsblok, start: i.start_uur, titel: i.titel, wachtlijst: i.status === 'wachtlijst', klas: i.klas_status,
         })),
-        voorinschrijving: !!d.persoon_id && voorPersonen.has(d.persoon_id),
+        voorinschrijving: deelnemersGekoppeld.has(d.deelnemer_id) || (!!d.persoon_id && voorPersonen.has(d.persoon_id)),
       };
     }),
   );
@@ -109,7 +118,7 @@ export async function overzicht(env: Env, g: Gebruiker, evenementId: string, ip:
       school: v.school as string,
       klas: v.klas as string | null,
       schooljaar: v.schooljaar as string | null,
-      ingeschreven: !!v.persoon_id && ingeschrevenPersonen.has(v.persoon_id),
+      ingeschreven: viaKoppeling.has(v.id) || (!!v.persoon_id && (viaKoppeling.has(v.persoon_id) || ingeschrevenPersonen.has(v.persoon_id))),
     })),
   );
 
@@ -139,7 +148,7 @@ export interface HistoriekItem {
  * Alle kinderen van deze contacten (gezinnen) met hun inschrijvingen en voorinschrijvingen over de jaren heen.
  * Voorinschrijvingen zonder evenement zie je enkel met het recht voorinschrijvingen.beheren.
  */
-async function gezinshistoriek(env: Env, g: Gebruiker, leesbaar: Map<string, { titel: string; schooljaar: string }>, contacten: (string | null)[]) {
+export async function gezinshistoriek(env: Env, g: Gebruiker, leesbaar: Map<string, { titel: string; schooljaar: string }>, contacten: (string | null)[]) {
   const ids = [...new Set(contacten.filter((x): x is string => !!x))];
   const personenPerContact = await personenVan(env, ids);
   const personen: Record<string, { naam: string; contactId: string }> = {};
@@ -212,6 +221,18 @@ async function gezinshistoriek(env: Env, g: Gebruiker, leesbaar: Map<string, { t
         detail: v.schooljaar,
       });
     }
+  }
+  // Gekoppelde kinderen (twee personen, zelfde kind) delen hun historiek.
+  const { results: paren } = await db.prepare(
+    `select distinct v.persoon_id as a, d.persoon_id as b from voorinschrijvingen_koppelingen k
+     join voorinschrijvingen v on v.id = k.voorinschrijving_id join deelnemers d on d.deelnemer_id = k.deelnemer_id
+     where k.soort = 'zelfde' and v.persoon_id <> d.persoon_id`,
+  ).all<{ a: string; b: string }>();
+  for (const { a, b } of paren) {
+    if (!personen[a] || !personen[b]) continue;
+    const samen = [...new Set([...(items[a] ?? []), ...(items[b] ?? [])])];
+    items[a] = [...samen];
+    items[b] = [...samen];
   }
   for (const lijst of Object.values(items)) lijst.sort((a, b) => (a.datum ?? '').localeCompare(b.datum ?? ''));
   return { personen, gezinnen, historiek: items };

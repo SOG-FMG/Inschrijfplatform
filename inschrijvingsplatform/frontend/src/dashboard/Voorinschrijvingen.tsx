@@ -4,6 +4,7 @@ import { decodeer, herkenDatumvorm, kapotteWoorden, leesCsv, leesDatum, splitsNa
 import { isBeslist, KapotteTekens, KinderenNakijken, maakSchoolKeuzes, ScholenKoppelen, schoolVan, useScholen, type PersoonNakijk, type SchoolKeuze } from './import/Koppelen';
 import { duurTekst, TEMPO_UITLEG, wachtPauze } from './mailtempo';
 import { datumTijd, foutTekst, Invoer, Link, Melding } from './ui';
+import { VoorinschrijvingenLijst } from './VoorinschrijvingenLijst';
 import { VoorinschrijfFormulieren } from './VoorinschrijfFormulieren';
 
 /**
@@ -93,7 +94,7 @@ function Import({ imp, evenementen, naKoppelen, onAnonimiseer, onVerwijder }: {
       </div>
       {imp.geanonimiseerdOp && <p className="d-klein">Na het anonimiseren zijn de controles op e-mailadres niet meer mogelijk (ze tonen 0).</p>}
 
-      {!imp.geanonimiseerdOp && <Uitnodigen importId={imp.id} evenementen={evenementen} />}
+      {!imp.geanonimiseerdOp && <Uitnodigen importId={imp.id} evenementen={evenementen} versie={JSON.stringify(c)} />}
 
       <div className="d-raster">
         <Tabel titel="Per school" kolom="School" rijen={scholen.map((s) => [s.soort === 'andere' ? `${s.school} (niet in de lijst)` : s.school, s.aantal])}>
@@ -109,6 +110,8 @@ function Import({ imp, evenementen, naKoppelen, onAnonimiseer, onVerwijder }: {
           <Tabel titel="Per maand" kolom="Maand" rijen={imp.maanden.map((m) => [m.maand, m.aantal])} />
         </div>
       </div>
+
+      {!imp.geanonimiseerdOp && <VoorinschrijvingenLijst importId={imp.id} titel={imp.naam} evenementId={imp.evenementId} naVerandering={naKoppelen} />}
     </section>
   );
 }
@@ -117,7 +120,7 @@ function Import({ imp, evenementen, naKoppelen, onAnonimiseer, onVerwijder }: {
  * Kinderen uit deze import uitnodigen voor een evenement: één mail per gezin, met een link per kind naar het vooraf
  * ingevulde formulier. Versturen gebeurt in delen (zie MAILS_PER_KEER in de backend) tot alles weg is.
  */
-function Uitnodigen({ importId, evenementen }: { importId: string; evenementen: EvenementKort[] }) {
+function Uitnodigen({ importId, evenementen, versie }: { importId: string; evenementen: EvenementKort[]; /** Verandert na koppelen: opnieuw tellen. */ versie: string }) {
   const open = evenementen.filter((e) => e.status === 'gepubliceerd');
   const [evenementId, setEvenementId] = useState(open[0]?.id ?? '');
   const [overzicht, setOverzicht] = useState<UitnodigingOverzicht | null>(null);
@@ -128,7 +131,7 @@ function Uitnodigen({ importId, evenementen }: { importId: string; evenementen: 
     if (!evenementId) return;
     beheerApi.uitnodigingOverzicht(importId, evenementId).then(setOverzicht).catch((e) => setMelding({ soort: 'fout', tekst: foutTekst(e) }));
   }, [importId, evenementId]);
-  useEffect(laad, [laad]);
+  useEffect(laad, [laad, versie]);
 
   async function verstuur(soort: 'uitnodiging' | 'herinnering') {
     const ev = open.find((e) => e.id === evenementId);

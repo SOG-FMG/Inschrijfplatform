@@ -241,6 +241,8 @@ export const HANDLEIDINGEN: Handleiding[] = [
         inhoud: (
           <>
             <p>Per import zie je op <Naar pad="/dashboard/voorinschrijvingen">Voorinschrijvingen</Naar> het aantal gezinnen en kinderen, wie ook voor een infodag inschreef, dubbele adressen, en tabellen per school, klas, schooljaar en maand.</p>
+            <p>Onder de statistieken staat de <strong>Lijst van vooringeschreven kinderen</strong> (zoeken, filteren, Excel). Met <em>Gegevens aanpassen</em> verbeter je een voorinschrijving.</p>
+            <p>Schreef een ouder in met een ander e-mailadres of een andere schrijfwijze, dan vind je het kind bij <strong>Niet gekoppeld</strong>: duid de juiste inschrijving aan en bewaar, vóór je uitnodigingen verstuurt. Een koppeling maak je ongedaan in de lijst met <em>Loskoppelen</em>.</p>
             <p>Het volledige beeld per kind (ook vorige jaren en broers of zussen) vind je in het <Naar pad="/dashboard/evenementen/:ev/overzicht">Overzicht</Naar> van het evenement.</p>
           </>
         ),

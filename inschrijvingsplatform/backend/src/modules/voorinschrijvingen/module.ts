@@ -1,6 +1,7 @@
 import { botcontroleMislukt, controleerTurnstile, json, teSnel, teVeelAanvragen } from '../../kern/http';
 import { defineModule } from '../../kern/module';
 import { anonimiseer, controleerPersonen, importeer, importen, koppelBestaandeRijen, koppelEvenement, statistieken, uitnodigingOverzicht, verstuurUitnodigingen, verwijder } from './db';
+import { koppel, lijst, wijzig } from './lijst';
 import { VOORINSCHRIJVINGEN_BRON } from './contactbronnen';
 import { bewaarVoorinschrijving, formulieren, maakFormulier, publiekFormulier, SJABLONEN, stuurVoorinschrijvingOpnieuw, voorinschrijvingInfo, wijzigFormulier } from './formulier';
 
@@ -135,6 +136,28 @@ export default defineModule({
       handler: ({ env, gebruiker, params, ip }) => verwijder(env, gebruiker, params.id, ip),
     },
     {
+      // Lijst van de kinderen in een import, met de inschrijvingen om mee te vergelijken.
+      methode: 'GET',
+      pad: '/voorinschrijvingen/importen/:id:uuid/lijst',
+      toegang: 'beheer',
+      recht: 'voorinschrijvingen.beheren',
+      handler: ({ env, gebruiker, params, ip }) => lijst(env, gebruiker, params.id, ip),
+    },
+    {
+      methode: 'POST',
+      pad: '/voorinschrijvingen/importen/:id:uuid/koppelingen',
+      toegang: 'beheer',
+      recht: 'voorinschrijvingen.beheren',
+      handler: async (ctx) => koppel(ctx.env, ctx.gebruiker, ctx.params.id, await ctx.leesJson(128 * 1024), ctx.ip),
+    },
+    {
+      methode: 'PATCH',
+      pad: '/voorinschrijvingen/rijen/:id:uuid',
+      toegang: 'beheer',
+      recht: 'voorinschrijvingen.beheren',
+      handler: async (ctx) => wijzig(ctx.env, ctx.gebruiker, ctx.params.id, await ctx.leesJson(16 * 1024), ctx.ip),
+    },
+    {
       methode: 'GET',
       pad: '/voorinschrijvingen/statistieken',
       toegang: 'beheer',
@@ -147,6 +170,7 @@ export default defineModule({
     IMPORT_NIET_GEVONDEN: [404, 'Deze import bestaat niet (meer).'],
     FORMULIER_NIET_GEVONDEN: [404, 'Dit formulier bestaat niet (meer).'],
     FORMULIER_GESLOTEN: [409, 'Dit formulier is gesloten.'],
+    VOORINSCHRIJVING_NIET_GEVONDEN: [404, 'Deze voorinschrijving bestaat niet (meer).'],
     GEEN_VOORINSCHRIJVING: [404, 'Voor dit kind is er geen voorinschrijving via een formulier (een import uit een bestand kreeg geen mail).'],
   },
 

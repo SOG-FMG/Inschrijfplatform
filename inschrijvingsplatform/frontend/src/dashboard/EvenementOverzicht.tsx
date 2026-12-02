@@ -353,7 +353,9 @@ function TabelWeergave({ tabel, data, evenementId, balk }: { tabel: Tabel; data:
 // Historiek bij een naam
 // ---------------------------------------------------------------------------
 
-function NaamMetHistoriek({ naam, persoonId, data, evenementId }: { naam: string; persoonId: string | null; data: EvenementOverzichtData; evenementId: string }) {
+type HistoriekData = Pick<EvenementOverzichtData, 'personen' | 'gezinnen' | 'historiek'>;
+
+export function NaamMetHistoriek({ naam, persoonId, data, evenementId }: { naam: string; persoonId: string | null; data: HistoriekData; evenementId: string }) {
   const [open, setOpen] = useState(false);
   if (!persoonId) return <span className="pii">{naam}</span>;
   return (
@@ -364,7 +366,7 @@ function NaamMetHistoriek({ naam, persoonId, data, evenementId }: { naam: string
   );
 }
 
-function Historiek({ persoonId, data, evenementId }: { persoonId: string; data: EvenementOverzichtData; evenementId: string }) {
+function Historiek({ persoonId, data, evenementId }: { persoonId: string; data: HistoriekData; evenementId: string }) {
   const p = data.personen[persoonId];
   const broers = (p ? data.gezinnen[p.contactId] ?? [] : []).filter((x) => x !== persoonId);
   const items = (id: string) => data.historiek[id] ?? [];

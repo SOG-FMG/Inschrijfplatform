@@ -587,3 +587,8 @@
 /* Nakijkstap: welke naam blijft */
 .naamkeuze { display: flex; gap: 6px; }
 .naamkeuze input { font: inherit; width: 11em; padding: 2px 6px; border: 1px solid var(--d-rand); border-radius: 4px; background: var(--vlak); color: inherit; }
+
+/* Voorinschrijvingen: lijst en niet gekoppeld */
+.vl { margin-top: 16px; }
+.d-tabel.vl-koppel tbody { border-top: 2px solid var(--d-rand); }
+.vl-bewaar { margin-top: 10px; }

@@ -152,6 +152,51 @@ export interface ImportStatistiek {
   };
 }
 
+export interface LijstVoorinschrijving {
+  id: string;
+  persoonId: string | null;
+  contactId: string | null;
+  voornaam: string;
+  familienaam: string;
+  email: string | null;
+  telefoon: string | null;
+  opmerkingen: string | null;
+  ingediendOp: string | null;
+  school: string;
+  schoolId: string | null;
+  schoolAndere: string | null;
+  klas: string | null;
+  schooljaar: string | null;
+  /** De inschrijving van dit kind voor het evenement van de import. */
+  deelnemerId: string | null;
+  /** Door een medewerker gekoppeld (kan ongedaan). */
+  handmatig: boolean;
+  /** Inschrijvingen met hetzelfde e-mailadres. */
+  zelfdeAdres: string[];
+}
+
+export interface LijstInschrijving {
+  id: string;
+  persoonId: string | null;
+  voornaam: string;
+  familienaam: string;
+  email: string | null;
+  telefoon: string | null;
+  ouder: string | null;
+  school: string;
+  schoolId: string | null;
+  klas: string | null;
+  ingeschrevenOp: string;
+}
+
+export interface ImportLijst extends Pick<EvenementOverzichtData, 'personen' | 'gezinnen' | 'historiek'> {
+  /** Evenement van de import; null = geen (of geen toegang). */
+  evenementId: string | null;
+  voorinschrijvingen: LijstVoorinschrijving[];
+  inschrijvingen: LijstInschrijving[];
+  afgewezen: { id: string; deelnemerId: string }[];
+}
+
 export interface VoorinschrijfFormulierBeheer {
   id: string;
   importId: string;
@@ -238,6 +283,11 @@ export const beheerApi = {
   importeerVoorinschrijvingen: (body: { naam: string; bestandsnaam: string; rijen: ImportRij[]; evenementId?: string | null }) =>
     post<{ importId: string; aantal: number }>('/api/beheer/voorinschrijvingen/importen', body),
   controleerPersonen: (rijen: Pick<ImportRij, 'email' | 'kindVoornaam' | 'kindNaam'>[]) => post<PersoonControle[]>('/api/beheer/voorinschrijvingen/personen', { rijen }),
+  voorinschrijvingenLijst: (importId: string) => call<ImportLijst>(`/api/beheer/voorinschrijvingen/importen/${importId}/lijst`),
+  koppelVoorinschrijvingen: (importId: string, koppelingen: { id: string; deelnemerId: string; soort: 'zelfde' | 'ander' | 'los' }[]) =>
+    post<{ ok: true; aantal: number }>(`/api/beheer/voorinschrijvingen/importen/${importId}/koppelingen`, { koppelingen }),
+  wijzigVoorinschrijving: (id: string, w: Pick<LijstVoorinschrijving, 'voornaam' | 'familienaam' | 'email' | 'telefoon' | 'schoolId' | 'schoolAndere' | 'klas' | 'schooljaar' | 'opmerkingen'>) =>
+    call<{ ok: true }>(`/api/beheer/voorinschrijvingen/rijen/${id}`, { method: 'PATCH', body: w }),
   uitnodigingOverzicht: (importId: string, evenementId: string) =>
     call<UitnodigingOverzicht>(`/api/beheer/voorinschrijvingen/importen/${importId}/uitnodigingen/${evenementId}`),
   verstuurUitnodigingen: (importId: string, evenementId: string, soort: 'uitnodiging' | 'herinnering') =>
