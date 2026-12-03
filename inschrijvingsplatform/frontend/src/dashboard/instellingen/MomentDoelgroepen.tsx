@@ -35,6 +35,9 @@ export function MomentDoelgroepen({
   const [volgt, setVolgt] = useState(String(doelgroep.volgt_doelgroep_id ?? ''));
   const [dagdelen, setDagdelen] = useState(new Set(selectie.dagdelen));
   const [blokken, setBlokken] = useState(new Set(selectie.tijdsblokken));
+  // Geen tijdsblok aangevinkt betekent in de backend: alle tijdsblokken. Dat tonen we als een aparte keuze in
+  // plaats van als lege vinkjes, want die lezen als "niets" terwijl de deelnemer alles ziet.
+  const [enkelSommigeBlokken, setEnkelSommigeBlokken] = useState(selectie.tijdsblokken.length > 0);
   const [bezig, setBezig] = useState(false);
   const [fout, setFout] = useState('');
   const [melding, setMelding] = useState('');
@@ -58,7 +61,13 @@ export function MomentDoelgroepen({
         volgt_doelgroep_id: modus === 'volgt' ? volgt : null,
       });
       if (modus === 'eigen') {
-        await instellingenApi.doelgroepMomenten(String(doelgroep.doelgroep_id), [...dagdelen], [...blokken]);
+        // Enkel tijdsblokken van aangevinkte momenten bewaren: die van andere momenten kan de doelgroep toch niet kiezen.
+        const teBewaren = !kiestLesjes || !enkelSommigeBlokken ? [] : dagen
+          .flatMap((d) => d.dagdelen as Rij[])
+          .filter((dd) => dagdelen.size === 0 || dagdelen.has(String(dd.dagdeel_id)))
+          .flatMap((dd) => (dd.tijdsblokken as Rij[]).map((t) => String(t.tijdsblok_id)))
+          .filter((id) => blokken.has(id));
+        await instellingenApi.doelgroepMomenten(String(doelgroep.doelgroep_id), [...dagdelen], teBewaren);
       }
       setMelding('Bewaard.');
       onKlaar();
@@ -101,16 +110,46 @@ export function MomentDoelgroepen({
 
       {modus === 'eigen' && (
         <>
-          {dagdelen.size === 0 && blokken.size === 0 && (
+          {dagdelen.size === 0 && (
             <Melding>
-              Nog niets aangevinkt. Zolang je niets aanvinkt, ziet deze doelgroep <strong>alle</strong> momenten — zo valt
-              het formulier niet leeg door een half ingestelde doelgroep.
+              Nog geen moment aangevinkt. Zolang je niets aanvinkt, ziet deze doelgroep <strong>alle</strong> momenten — zo
+              valt het formulier niet leeg door een half ingestelde doelgroep.
             </Melding>
           )}
           {!kiestLesjes && (
             <Melding>
               Deze doelgroep kiest geen lesjes (<em>Kiest lesjes</em> staat uit), dus de tijdsblokken staan hier niet.
               Ze kiest enkel een moment.
+            </Melding>
+          )}
+          {kiestLesjes && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 3, marginBottom: 10 }}>
+              <strong>Tijdsblokken binnen de aangevinkte momenten</strong>
+              <label className="d-keuze">
+                <input
+                  type="radio"
+                  name="md-blokken"
+                  checked={!enkelSommigeBlokken}
+                  disabled={!gemeen.kanSchrijven || bezig}
+                  onChange={() => setEnkelSommigeBlokken(false)}
+                />
+                Alle tijdsblokken (ook tijdsblokken die je later toevoegt)
+              </label>
+              <label className="d-keuze">
+                <input
+                  type="radio"
+                  name="md-blokken"
+                  checked={enkelSommigeBlokken}
+                  disabled={!gemeen.kanSchrijven || bezig}
+                  onChange={() => setEnkelSommigeBlokken(true)}
+                />
+                Enkel de tijdsblokken die ik aanvink
+              </label>
+            </div>
+          )}
+          {kiestLesjes && enkelSommigeBlokken && blokken.size === 0 && (
+            <Melding>
+              Nog geen tijdsblok aangevinkt. Zolang je niets aanvinkt, ziet deze doelgroep <strong>alle</strong> tijdsblokken.
             </Melding>
           )}
           {dagen.map((dag) => (
@@ -130,7 +169,13 @@ export function MomentDoelgroepen({
                     />
                     <strong>{String(dd.naam)}</strong> <span className="d-klein">{String(dd.start_uur)}–{String(dd.eind_uur)}</span>
                   </label>
-                  {kiestLesjes && (
+                  {kiestLesjes && !enkelSommigeBlokken && (dagdelen.size === 0 || dagdelen.has(String(dd.dagdeel_id))) &&
+                    (dd.tijdsblokken as Rij[]).length > 0 && (
+                    <div className="md-blokken d-klein">
+                      Alle tijdsblokken: {(dd.tijdsblokken as Rij[]).map((t) => String(t.naam)).join(', ')}
+                    </div>
+                  )}
+                  {kiestLesjes && enkelSommigeBlokken && (dagdelen.size === 0 || dagdelen.has(String(dd.dagdeel_id))) && (
                     <div className="md-blokken">
                       {(dd.tijdsblokken as Rij[]).map((t) => (
                         <label key={String(t.tijdsblok_id)} className="d-keuze">
