@@ -52,7 +52,7 @@ export async function lijst(env: Env, g: Gebruiker, importId: string, ip: string
   const [voor, ins, koppelingen] = await db.batch<any>([
     db.prepare(
       `select v.id, v.persoon_id, v.contact_id, v.kind_naam_enc, v.opmerkingen_enc, v.ingediend_op, v.klas, v.schooljaar, v.school_id, v.school_andere,
-              v.email_hash, coalesce(s.naam || coalesce(' (' || s.gemeente || ')', ''), v.school_andere, '') as school, c.email_enc, c.telefoon_enc,
+              v.email_hash, coalesce(s.naam || coalesce(' (' || s.gemeente || ')', ''), v.school_andere, '') as school, c.email_enc, c.telefoon_enc, c.voornaam_enc as ouder_voornaam_enc, c.naam_enc as ouder_naam_enc,
               p.voornaam_enc, p.naam_enc,
               case when ?2 is null then null else (select d.deelnemer_id from deelnemers d where d.evenement_id = ?2 and d.status = 'actief' and ${ZELFDE_KIND} limit 1) end as deelnemer_id
        from voorinschrijvingen v left join scholen s on s.school_id = v.school_id
@@ -85,6 +85,7 @@ export async function lijst(env: Env, g: Gebruiker, importId: string, ip: string
       familienaam: naam ?? '',
       email: await lees(v.email_enc),
       telefoon: await lees(v.telefoon_enc),
+      ouder: [await lees(v.ouder_voornaam_enc), await lees(v.ouder_naam_enc)].filter(Boolean).join(' ') || null,
       opmerkingen: await lees(v.opmerkingen_enc),
       ingediendOp: v.ingediend_op as string | null,
       school: v.school as string,

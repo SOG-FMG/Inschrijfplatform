@@ -32,6 +32,20 @@ describe('CSV', () => {
     expect(kolommen[k.telefoon!]).toBe('Telefoonnummer');
     expect(kolommen[k.opmerkingen!]).toBe('Specifieke vragen of opmerkingen?');
     expect(kolommen[k.ingediendOp!]).toBe('Tijd van voltooien');
+    expect([k.ouderVoornaam, k.ouderNaam]).toEqual([null, null]);
+  });
+
+  test('koppeling: formulier met voornaam en naam van de ouder (Naam2), zonder schooljaar', () => {
+    const { kolommen, rijen } = leesCsv([
+      'ID;Begintijd;Tijd van voltooien;E-mail;Naam;Tijd van laatste wijziging;Email;Telefoonnummer;Naam2;Voornaam;Naam en voornaam kind;Huidig leerjaar van het kind;Huidige school van het kind',
+      '1;3/18/26 20:08:50;3/18/26 20:09:54;anonymous;;;ouder@example.org;0400000000;Proef;Kim;Proef Robin;5de leerjaar;De Boomhut',
+    ].join('\r\n'));
+    const k = stelKoppelingVoor(kolommen, rijen);
+    const kolom = (v: keyof typeof k) => (k[v] === null ? null : kolommen[k[v]!]);
+    expect([kolom('email'), kolom('kindNaam'), kolom('kindVoornaam'), kolom('ouderVoornaam'), kolom('ouderNaam')])
+      .toEqual(['Email', 'Naam en voornaam kind', null, 'Voornaam', 'Naam2']);
+    expect([kolom('school'), kolom('klas'), kolom('telefoon'), kolom('schooljaar'), kolom('ingediendOp')])
+      .toEqual(['Huidige school van het kind', 'Huidig leerjaar van het kind', 'Telefoonnummer', null, 'Tijd van voltooien']);
   });
 });
 
@@ -93,5 +107,19 @@ describe('scholen koppelen', () => {
   test('geen: onbekende school of leeg', () => {
     expect(koppelSchool('Atheneum Brugge', scholen).zekerheid).toBe('geen');
     expect(koppelSchool('', scholen).zekerheid).toBe('geen');
+  });
+});
+
+describe('school vooraf kiezen', () => {
+  test('zeker en twijfel: het beste voorstel staat gekozen; niet gevonden: niet in de lijst', async () => {
+    const { maakSchoolKeuzes } = await import('./Koppelen');
+    const scholen = [
+      { id: 'a', naam: 'Sint-Paulus', gemeente: 'Gent' },
+      { id: 'b', naam: 'Sint-Paulus', gemeente: 'Deinze' },
+      { id: 'c', naam: 'Leefschool De Boomhut', gemeente: 'De Pinte' },
+    ] as School[];
+    const k = maakSchoolKeuzes(['Leefschool De Boomhut (De Pinte)', 'Sint Paulus', 'Atheneum Brugge'], scholen);
+    expect(k.map((x) => [x.zekerheid, x.keuze])).toEqual([['zeker', 'c'], ['twijfel', k[1].suggesties[0].school.id], ['geen', 'andere']]);
+    expect(k[1].keuze).not.toBe('');
   });
 });

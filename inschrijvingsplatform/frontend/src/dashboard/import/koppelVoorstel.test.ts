@@ -4,7 +4,7 @@ import type { LijstInschrijving, LijstVoorinschrijving } from '../../services/be
 import { maakVoorstellen, naamProcent } from './koppelVoorstel';
 
 const v = (id: string, voornaam: string, familienaam: string, w: Partial<LijstVoorinschrijving> = {}): LijstVoorinschrijving => ({
-  id, persoonId: `p${id}`, contactId: null, voornaam, familienaam, email: null, telefoon: null, opmerkingen: null, ingediendOp: null, school: '', schoolId: null,
+  id, persoonId: `p${id}`, contactId: null, voornaam, familienaam, email: null, telefoon: null, ouder: null, opmerkingen: null, ingediendOp: null, school: '', schoolId: null,
   schoolAndere: null, klas: null, schooljaar: null, deelnemerId: null, handmatig: false, zelfdeAdres: [], ...w,
 });
 const d = (id: string, voornaam: string, familienaam: string, w: Partial<LijstInschrijving> = {}): LijstInschrijving => ({

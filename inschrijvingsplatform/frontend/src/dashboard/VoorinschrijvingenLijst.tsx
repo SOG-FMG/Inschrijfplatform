@@ -78,7 +78,7 @@ function Lijst({ data, importId, titel, onGewijzigd }: { data: ImportLijst; impo
   const alle = data.voorinschrijvingen;
   const woorden = zoekvorm(zoek).split(/\s+/).filter(Boolean);
   const rijen = alle.filter((v) => {
-    const t = zoekvorm([naamVan(v), v.email, v.telefoon, v.school].filter(Boolean).join(' '));
+    const t = zoekvorm([naamVan(v), v.ouder, v.email, v.telefoon, v.school].filter(Boolean).join(' '));
     return woorden.every((w) => t.includes(w)) && (!school || v.school === school) && (!klas || v.klas === klas)
       && (!status || (status === 'ja') === !!v.deelnemerId);
   });
@@ -95,13 +95,13 @@ function Lijst({ data, importId, titel, onGewijzigd }: { data: ImportLijst; impo
     }
   };
   const excel = () => {
-    const kop = ['Naam', 'Voorinschrijving op', 'School', 'Klas', 'Info voor', 'E-mailadres', 'Telefoon', 'Opmerkingen', 'Ingeschreven voor de infodag'];
+    const kop = ['Naam', 'Voorinschrijving op', 'School', 'Klas', 'Info voor', 'Ouder', 'E-mailadres', 'Telefoon', 'Opmerkingen', 'Ingeschreven voor de infodag'];
     download(
       maakXlsx([{
         naam: 'Voorinschrijvingen',
         rijen: [
           kop.map((v) => ({ v, vet: true })),
-          ...rijen.map((v) => [naamVan(v), datumTijd(v.ingediendOp), v.school, v.klas ?? '', v.schooljaar ?? '', v.email ?? '', v.telefoon ?? '', v.opmerkingen ?? '', ingeschreven(v)]),
+          ...rijen.map((v) => [naamVan(v), datumTijd(v.ingediendOp), v.school, v.klas ?? '', v.schooljaar ?? '', v.ouder ?? '', v.email ?? '', v.telefoon ?? '', v.opmerkingen ?? '', ingeschreven(v)]),
         ],
         breedtes: kop.map((k, i) => (i === 0 ? 30 : Math.max(12, k.length + 2))),
       }]),
@@ -140,7 +140,7 @@ function Lijst({ data, importId, titel, onGewijzigd }: { data: ImportLijst; impo
                 <td>{v.school || '—'}</td>
                 <td>{v.klas ?? '—'}</td>
                 <td>{v.schooljaar ?? '—'}</td>
-                <td className="pii">{v.email ?? '—'}{v.telefoon && <div className="d-klein">{v.telefoon}</div>}</td>
+                <td className="pii">{v.ouder && <div>{v.ouder}</div>}{v.email ?? '—'}{v.telefoon && <div className="d-klein">{v.telefoon}</div>}</td>
                 <td>{ingeschreven(v)}</td>
                 <td className="d-acties">
                   <button type="button" className="d-link" onClick={() => setAanpassen(v)}>Gegevens aanpassen</button>

@@ -71,6 +71,9 @@ export const VELDEN = [
   { veld: 'email', label: 'E-mailadres', woorden: ['mailadres', 'e-mail', 'email'] },
   { veld: 'telefoon', label: 'Telefoonnummer', woorden: ['telefoon', 'gsm'] },
   { veld: 'opmerkingen', label: 'Vragen of opmerkingen', woorden: ['opmerking', 'vragen'] },
+  // Na de velden van het kind, zodat "Voornaam" niet de voornaam van het kind wegneemt.
+  { veld: 'ouderVoornaam', label: 'Voornaam ouder', woorden: ['voornaam ouder', 'voornaam'] },
+  { veld: 'ouderNaam', label: 'Naam ouder', woorden: ['naam ouder', 'achternaam ouder', 'familienaam ouder'] },
 ] as const;
 export type Veld = (typeof VELDEN)[number]['veld'];
 export type Koppeling = Record<Veld, number | null>;
@@ -96,6 +99,14 @@ export function stelKoppelingVoor(kolommen: string[], rijen: string[][]): Koppel
   if (uit.kindNaam !== null && !rijen.some((r) => r[uit.kindNaam!])) {
     const j = k.findIndex((c, x) => c.includes('naam') && rijen.some((r) => r[x]));
     uit.kindNaam = j >= 0 ? j : null;
+  }
+  // Naam van de ouder zonder "ouder" in de kolomnaam (bv. "Naam2" naast "Voornaam"): een gevulde naamkolom,
+  // zo dicht mogelijk bij de voornaam van de ouder. Forms' eigen kolom "Naam" is bij anonieme formulieren leeg.
+  if (uit.ouderNaam === null && uit.ouderVoornaam !== null) {
+    const bezet = new Set(Object.values(uit));
+    const j = k.map((_, x) => x).filter((x) => !bezet.has(x) && k[x].includes('naam') && !k[x].includes('voornaam') && rijen.some((r) => r[x]?.trim()))
+      .sort((a, b) => Math.abs(a - uit.ouderVoornaam!) - Math.abs(b - uit.ouderVoornaam!))[0];
+    uit.ouderNaam = j ?? null;
   }
   return uit;
 }

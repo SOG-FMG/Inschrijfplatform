@@ -24,6 +24,8 @@ export interface ImportRij {
   email?: string | null;
   telefoon?: string | null;
   opmerkingen?: string | null;
+  ouderVoornaam?: string | null;
+  ouderNaam?: string | null;
   /** Bij een twijfel: id van de bestaande persoon, 'rij:<n>' (persoon van een eerdere rij in dit bestand) of 'nieuw'. */
   persoonKeuze?: string | null;
   /** Bij een gekozen bestaand kind: de naam die het voortaan krijgt. Leeg = de bestaande naam blijft. */
@@ -86,7 +88,9 @@ export async function importeer(env: Env, g: Gebruiker, body: any, ip: string | 
     .all<{ school_id: string }>();
   if (bekend.length !== schoolIds.length) throw new ValidatieFout({ rijen: 'Een gekozen school staat niet in de lijst. Vernieuw de pagina en probeer opnieuw.' });
 
-  const invoer = rijen.map((r) => ({ ...persoonInvoer(r), telefoon: tekst(r.telefoon, 40) }));
+  const invoer = rijen.map((r) => ({
+    ...persoonInvoer(r), telefoon: tekst(r.telefoon, 40), contactVoornaam: tekst(r.ouderVoornaam, 100), contactNaam: tekst(r.ouderNaam, 100),
+  }));
   const plannen = await planPersonen(env, invoer, true);
   const personen = await bewaarPersonenStmts(env, invoer, plannen);
   const namen = new Map<string, Naam>();

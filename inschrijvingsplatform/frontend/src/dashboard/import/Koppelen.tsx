@@ -24,7 +24,7 @@ export function useScholen(onFout: (melding: unknown) => void): School[] {
   return scholen;
 }
 
-/** Unieke schoolnamen (met hun aantal) gekoppeld aan de lijst: zeker = gekozen, niet gevonden = "niet in de lijst". */
+/** Unieke schoolnamen (met hun aantal) gekoppeld aan de lijst: zeker en twijfel = beste voorstel gekozen (twijfel: nakijken), niet gevonden = "niet in de lijst". */
 export function maakSchoolKeuzes(waarden: string[], scholen: School[]): SchoolKeuze[] {
   const tel = new Map<string, number>();
   for (const w of waarden) {
@@ -33,7 +33,7 @@ export function maakSchoolKeuzes(waarden: string[], scholen: School[]): SchoolKe
   }
   return [...tel].sort((a, b) => b[1] - a[1]).map(([tekst, aantal]) => {
     const { zekerheid, suggesties } = koppelSchool(tekst, scholen);
-    return { tekst, aantal, zekerheid, suggesties, keuze: zekerheid === 'zeker' ? suggesties[0].school.id : zekerheid === 'geen' ? ANDERE : '' };
+    return { tekst, aantal, zekerheid, suggesties, keuze: zekerheid === 'geen' ? ANDERE : suggesties[0].school.id };
   });
 }
 
@@ -51,7 +51,7 @@ export function ScholenKoppelen({ keuzes, scholen, onWijzig }: { keuzes: SchoolK
   return (
     <>
       <p className="d-klein">
-        {keuzes.filter((k) => k.zekerheid === 'zeker').length} zeker gekoppeld, {keuzes.filter((k) => k.zekerheid === 'twijfel').length} twijfel,{' '}
+        {keuzes.filter((k) => k.zekerheid === 'zeker').length} zeker gekoppeld, {keuzes.filter((k) => k.zekerheid === 'twijfel').length} twijfel (beste voorstel gekozen: kijk na en pas aan als het niet klopt),{' '}
         {keuzes.filter((k) => k.zekerheid === 'geen').length} niet gevonden (staan op "niet in de lijst").{' '}
         {open > 0 && <strong className="d-nee">Nog {open} te kiezen.</strong>}
       </p>

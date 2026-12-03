@@ -303,6 +303,8 @@ export function NieuweImport({ evenementen, evenementId: vast, onKlaar, onAnnule
         email: leeg(waarde(r, 'email')),
         telefoon: leeg(waarde(r, 'telefoon')),
         opmerkingen: leeg(waarde(r, 'opmerkingen')),
+        ouderVoornaam: leeg(waarde(r, 'ouderVoornaam')),
+        ouderNaam: leeg(waarde(r, 'ouderNaam')),
         ...(personen?.[i]?.status === 'twijfel' ? { persoonKeuze: personen[i].keuze, persoonNaam: personen[i].nieuweNaam } : {}),
       };
     });

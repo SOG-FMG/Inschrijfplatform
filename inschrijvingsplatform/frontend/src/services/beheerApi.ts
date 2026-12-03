@@ -110,6 +110,8 @@ export interface ImportRij {
   email: string | null;
   telefoon: string | null;
   opmerkingen: string | null;
+  ouderVoornaam: string | null;
+  ouderNaam: string | null;
   /** Bij een twijfel: bestaande persoon, 'rij:<n>' (kind van een eerdere rij) of 'nieuw'. */
   persoonKeuze?: string;
   /** De naam die het gekozen bestaande kind voortaan krijgt (leeg = de bestaande naam blijft). */
@@ -160,6 +162,8 @@ export interface LijstVoorinschrijving {
   familienaam: string;
   email: string | null;
   telefoon: string | null;
+  /** Naam van de ouder (het contact). */
+  ouder: string | null;
   opmerkingen: string | null;
   ingediendOp: string | null;
   school: string;

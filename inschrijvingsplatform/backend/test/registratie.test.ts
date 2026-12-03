@@ -1595,7 +1595,7 @@ describe('contacten, personen en uitnodigingen', () => {
   });
 
   test('niet gekoppeld: lijst, koppelen over e-mailadressen heen, ongedaan maken, gegevens aanpassen', async () => {
-    const imp = (await importeer('C', [{ email: 'mama@example.org', kindVoornaam: 'Fien', kindNaam: 'Vandevondele', klas: '6de leerjaar' }])).data.importId;
+    const imp = (await importeer('C', [{ email: 'mama@example.org', kindVoornaam: 'Fien', kindNaam: 'Vandevondele', klas: '6de leerjaar', ouderVoornaam: 'Kim', ouderNaam: 'Proef' }])).data.importId;
     await api('PATCH', `/api/beheer/voorinschrijvingen/importen/${imp}`, { evenementId: evId });
     const uit = `/api/beheer/voorinschrijvingen/importen/${imp}/uitnodigingen/${evId}`;
     await api('POST', uit, { soort: 'uitnodiging' });
@@ -1604,7 +1604,7 @@ describe('contacten, personen en uitnodigingen', () => {
     const lees = async () => (await api('GET', `${pad}/lijst`)).data;
     const l = await lees();
     const v = l.voorinschrijvingen[0];
-    expect(v).toMatchObject({ voornaam: 'Fien', familienaam: 'Vandevondele', email: 'mama@example.org', deelnemerId: null, zelfdeAdres: [] });
+    expect(v).toMatchObject({ voornaam: 'Fien', familienaam: 'Vandevondele', email: 'mama@example.org', ouder: 'Kim Proef', deelnemerId: null, zelfdeAdres: [] });
     const d = l.inschrijvingen.find((x: any) => x.email === 'papa@example.org');
     const zet = (soort: string) => api('POST', `${pad}/koppelingen`, { koppelingen: [{ id: v.id, deelnemerId: d.id, soort }] });
 
