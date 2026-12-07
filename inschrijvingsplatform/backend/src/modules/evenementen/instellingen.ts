@@ -109,6 +109,12 @@ export const SCHEMA: Record<Soort, Definitie> = {
         hulp: 'Welke momenten en tijdsblokken deze doelgroep op het formulier ziet.' },
       { naam: 'volgt_doelgroep_id', label: 'Zelfde als', type: 'ref', ref: 'doelgroep',
         hulp: 'Enkel bij “Zelfde als een andere doelgroep”. Die doelgroep mag zelf geen andere volgen.' },
+      { naam: 'personen_modus', label: 'Extra personen', type: 'keuze', verplicht: true, standaard: 'geen',
+        opties: opties(['geen', 'Geen'], ['aantal', 'Een aantal opgeven (zonder namen)'], ['extra', 'Extra personen inschrijven (eigen gegevens en sessies)']),
+        hulp: 'Aantal: de deelnemer geeft op met hoeveel extra personen die komt; zij nemen een plaats in. Extra personen: de deelnemer voegt personen toe die elk een eigen moment, sessie en bevestiging krijgen.' },
+      { naam: 'personen_max', label: 'Maximum extra personen', type: 'getal', min: 1, max: 10, verplicht: true, standaard: 3 },
+      { naam: 'personen_noemer', label: 'Naam van een extra persoon', type: 'tekst', hulp: 'Bv. kind of ouder, voor de knop "Nog een kind toevoegen". Leeg = persoon.' },
+      { naam: 'personen_hulp', label: 'Hulptekst bij het aantal', type: 'lang', hulp: 'Leeg = de standaardtekst bij het aantalveld.' },
       volgorde,
     ],
   },
@@ -446,11 +452,11 @@ export async function instellingen(env: Env, g: Gebruiker, evenementId: string) 
        join evenement_dagen d on d.dag_id = dd.dag_id where d.evenement_id = ? order by s.volgorde, s.titel`,
     ).bind(evenementId),
     db.prepare(
-      `select dagdeel_id as id, sum(status = 'bevestigd') as bevestigd, sum(status = 'wachtlijst') as wachtlijst
+      `select dagdeel_id as id, sum((status = 'bevestigd') * (1 + aantal_extra)) as bevestigd, sum((status = 'wachtlijst') * (1 + aantal_extra)) as wachtlijst
        from inschrijvingen where evenement_id = ? and sessie_id is null group by dagdeel_id`,
     ).bind(evenementId),
     db.prepare(
-      `select sessie_id as id, sum(status = 'bevestigd') as bevestigd, sum(status = 'wachtlijst') as wachtlijst
+      `select sessie_id as id, sum((status = 'bevestigd') * (1 + aantal_extra)) as bevestigd, sum((status = 'wachtlijst') * (1 + aantal_extra)) as wachtlijst
        from inschrijvingen where evenement_id = ? and sessie_id is not null group by sessie_id`,
     ).bind(evenementId),
     db.prepare(`select soort_id as waarde, naam as label from soorten_onderdelen order by naam`),

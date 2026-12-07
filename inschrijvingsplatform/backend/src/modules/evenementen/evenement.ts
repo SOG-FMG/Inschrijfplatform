@@ -37,14 +37,14 @@ export async function publiekEvenement(env: Env, slug: string) {
   if (!e) return null;
   const id = e.evenement_id;
   const [groepen, dagen, dagdelen, blokken, sessies] = await env.DB.batch<any>([
-    env.DB.prepare(`select doelgroep_id, naam, beschrijving, sessiekeuze from doelgroepen where evenement_id = ? order by volgorde, naam`).bind(id),
+    env.DB.prepare(`select doelgroep_id, naam, beschrijving, sessiekeuze, personen_modus, personen_max, personen_hulp, personen_noemer from doelgroepen where evenement_id = ? order by volgorde, naam`).bind(id),
     env.DB.prepare(
       `select dag_id, naam, datum, sessiekeuze_tot from evenement_dagen
        where evenement_id = ? and status = 'actief' order by volgorde, datum`,
     ).bind(id),
     env.DB.prepare(
       `select dd.dagdeel_id, dd.dag_id, dd.naam, dd.start_uur, dd.eind_uur, dd.capaciteit,
-              (select count(*) from inschrijvingen i
+              (select coalesce(sum(1 + i.aantal_extra), 0) from inschrijvingen i
                where i.dagdeel_id = dd.dagdeel_id and i.sessie_id is null and i.status = 'bevestigd') as bevestigd
        from dagdelen dd join evenement_dagen d on d.dag_id = dd.dag_id
        where d.evenement_id = ? and dd.status = 'actief'
@@ -58,7 +58,7 @@ export async function publiekEvenement(env: Env, slug: string) {
     env.DB.prepare(
       `select s.sessie_id, s.tijdsblok_id, s.code, s.titel, s.beschrijving, so.naam as soort, s.doelgroep_id,
               l.naam as locatie, s.kleur, s.capaciteit, s.wachtlijst_toegelaten, s.uniek_per_deelnemer, s.volzet_weergave,
-              (select count(*) from inschrijvingen i where i.sessie_id = s.sessie_id and i.status = 'bevestigd') as bevestigd
+              (select coalesce(sum(1 + i.aantal_extra), 0) from inschrijvingen i where i.sessie_id = s.sessie_id and i.status = 'bevestigd') as bevestigd
        from sessies s
        join tijdsblokken t on t.tijdsblok_id = s.tijdsblok_id
        join dagdelen dd on dd.dagdeel_id = t.dagdeel_id
@@ -114,6 +114,10 @@ export async function publiekEvenement(env: Env, slug: string) {
       naam: g.naam,
       beschrijving: g.beschrijving,
       sessiekeuze: g.sessiekeuze === 1,
+      personenModus: g.personen_modus,
+      personenMax: g.personen_max,
+      personenHulp: g.personen_hulp,
+      personenNoemer: g.personen_noemer,
     })),
     dagen: dagen.results.map((d: any) => ({
       id: d.dag_id,

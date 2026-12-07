@@ -61,6 +61,15 @@ export interface DeelnemerInvoer {
   privacyAkkoord: boolean;
 }
 
+/** Een extra persoon (modus 'extra' van de doelgroep): een eigen deelnemer met eigen moment en lesjes. */
+export interface ExtraPersoonInvoer {
+  voornaam: string;
+  naam: string;
+  leerjaar?: string;
+  dagdelen: string[];
+  sessies: string[];
+}
+
 export interface RegistratieInvoer {
   deelnemer: DeelnemerInvoer;
   dagdelen: string[];
@@ -69,7 +78,10 @@ export interface RegistratieInvoer {
    * Alleen bij een evenement met doelgroepen na elkaar: per doelgroep de eigen momenten en lesjes.
    * `dagdelen` en `sessies` hierboven blijven de optelsom, maar de server leest deze lijst.
    */
-  reeks?: { doelgroepId: string; dagdelen: string[]; sessies: string[] }[];
+  reeks?: { doelgroepId: string; dagdelen: string[]; sessies: string[]; aantal?: number; extra?: ExtraPersoonInvoer[] }[];
+  /** Gewone stroom (één doelgroep): het aantal extra personen, of de extra personen zelf. Bij een reeks staan ze per doelgroep. */
+  aantal?: number;
+  extra?: ExtraPersoonInvoer[];
   turnstileToken?: string;
   /** Token van een uitnodiging (link uit een mail): koppelt de inschrijving aan dat contact en die persoon. */
   uitnodiging?: string;
@@ -103,6 +115,21 @@ export interface RegistratieResultaat {
   referentie: string;
   evenement: string;
   contactEmail: string | null;
+  momenten: Moment[];
+  keuzes: Keuze[];
+  /** Extra personen, elk met een eigen inschrijving, link en QR-code (token en checkinToken zijn enkel voor de bevestigingsmail). */
+  extra?: ExtraResultaat[];
+}
+
+export interface ExtraResultaat {
+  deelnemerId: string;
+  voornaam: string;
+  naam: string;
+  referentie: string;
+  evenement: string;
+  contactEmail: string | null;
+  token: string;
+  checkinToken: string;
   momenten: Moment[];
   keuzes: Keuze[];
 }

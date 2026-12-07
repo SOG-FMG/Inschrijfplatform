@@ -290,7 +290,7 @@ export async function lesOpties(env: Env, actor: Actor, deelnemerId: string) {
   const { results: alleMomenten } = await db
     .prepare(
       `select dd.dagdeel_id, d.naam as dag, d.datum, dd.naam as dagdeel, dd.start_uur, dd.eind_uur, dd.capaciteit,
-              (select count(*) from inschrijvingen i where i.dagdeel_id = dd.dagdeel_id and i.sessie_id is null and i.status = 'bevestigd') as bevestigd
+              (select coalesce(sum(1 + i.aantal_extra), 0) from inschrijvingen i where i.dagdeel_id = dd.dagdeel_id and i.sessie_id is null and i.status = 'bevestigd') as bevestigd
        from dagdelen dd join evenement_dagen d on d.dag_id = dd.dag_id
        where d.evenement_id = ? and dd.status = 'actief'
        order by d.datum, dd.start_uur`,
@@ -316,8 +316,8 @@ export async function lesOpties(env: Env, actor: Actor, deelnemerId: string) {
   const { results } = await db.prepare(
     `select t.tijdsblok_id, t.naam as tijdsblok, t.start_uur, t.eind_uur, t.dagdeel_id, s.sessie_id, s.titel, s.beschrijving, s.capaciteit,
             s.wachtlijst_toegelaten, s.status, s.doelgroep_id, coalesce(l.lokaal, l.naam) as lokaal, s.lesgever,
-            (select count(*) from inschrijvingen b where b.sessie_id = s.sessie_id and b.status = 'bevestigd') as bevestigd,
-            (select count(*) from inschrijvingen b where b.sessie_id = s.sessie_id and b.status = 'wachtlijst') as wachtlijst
+            (select coalesce(sum(1 + b.aantal_extra), 0) from inschrijvingen b where b.sessie_id = s.sessie_id and b.status = 'bevestigd') as bevestigd,
+            (select coalesce(sum(1 + b.aantal_extra), 0) from inschrijvingen b where b.sessie_id = s.sessie_id and b.status = 'wachtlijst') as wachtlijst
      from tijdsblokken t join sessies s on s.tijdsblok_id = t.tijdsblok_id left join locaties l on l.locatie_id = s.locatie_id
      where t.type = 'keuze' and t.dagdeel_id in (${plaatshouders(ids.length)}) and s.status <> 'geannuleerd'
      order by t.start_uur, s.volgorde, s.titel`,

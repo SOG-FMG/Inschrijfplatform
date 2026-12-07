@@ -38,6 +38,10 @@ export function MomentDoelgroepen({
   // Geen tijdsblok aangevinkt betekent in de backend: alle tijdsblokken. Dat tonen we als een aparte keuze in
   // plaats van als lege vinkjes, want die lezen als "niets" terwijl de deelnemer alles ziet.
   const [enkelSommigeBlokken, setEnkelSommigeBlokken] = useState(selectie.tijdsblokken.length > 0);
+  const [pModus, setPModus] = useState(String(doelgroep.personen_modus ?? 'geen'));
+  const [pMax, setPMax] = useState(String(doelgroep.personen_max ?? 3));
+  const [pNoemer, setPNoemer] = useState(String(doelgroep.personen_noemer ?? ''));
+  const [pHulp, setPHulp] = useState(String(doelgroep.personen_hulp ?? ''));
   const [bezig, setBezig] = useState(false);
   const [fout, setFout] = useState('');
   const [melding, setMelding] = useState('');
@@ -59,6 +63,10 @@ export function MomentDoelgroepen({
       await instellingenApi.wijzig('doelgroep', String(doelgroep.doelgroep_id), {
         momenten_modus: modus,
         volgt_doelgroep_id: modus === 'volgt' ? volgt : null,
+        personen_modus: pModus,
+        personen_max: Number(pMax) || 3,
+        personen_noemer: pNoemer.trim() || null,
+        personen_hulp: pHulp.trim() || null,
       });
       if (modus === 'eigen') {
         // Enkel tijdsblokken van aangevinkte momenten bewaren: die van andere momenten kan de doelgroep toch niet kiezen.
@@ -195,6 +203,39 @@ export function MomentDoelgroepen({
               ))}
             </section>
           ))}
+        </>
+      )}
+
+      <h3>Extra personen</h3>
+      <div className="d-veld">
+        <label htmlFor="md-pmodus">Komen er extra personen mee?</label>
+        <select id="md-pmodus" value={pModus} disabled={!gemeen.kanSchrijven || bezig} onChange={(e) => setPModus(e.target.value)}>
+          <option value="geen">Nee</option>
+          <option value="aantal">Een aantal opgeven (zonder namen, nemen wel een plaats in)</option>
+          <option value="extra">Extra personen inschrijven (eigen gegevens, moment en bevestiging)</option>
+        </select>
+      </div>
+      {pModus !== 'geen' && (
+        <>
+          <div className="d-veld">
+            <label htmlFor="md-pmax">Maximum extra personen</label>
+            <input id="md-pmax" type="number" min={1} max={10} value={pMax} disabled={!gemeen.kanSchrijven || bezig} onChange={(e) => setPMax(e.target.value)} />
+          </div>
+          {pModus === 'extra' && (
+            <div className="d-veld">
+              <label htmlFor="md-pnoemer">Naam van een extra persoon</label>
+              <input id="md-pnoemer" value={pNoemer} placeholder="persoon" disabled={!gemeen.kanSchrijven || bezig} onChange={(e) => setPNoemer(e.target.value)} />
+              <span className="d-veld__hulp">Bv. kind of ouder: "Nog een kind toevoegen". Leeg = persoon.</span>
+            </div>
+          )}
+          {pModus === 'aantal' && (
+            <div className="d-veld">
+              <label htmlFor="md-phulp">Hulptekst bij het aantal</label>
+              <textarea id="md-phulp" rows={3} value={pHulp} disabled={!gemeen.kanSchrijven || bezig} onChange={(e) => setPHulp(e.target.value)}
+                placeholder="Tel hier enkel de bezoekers die meekomen, zoals ouders, broers of zussen. Niet het kind of de kinderen die zich inschrijven." />
+              <span className="d-veld__hulp">Leeg = de standaardtekst hierboven.</span>
+            </div>
+          )}
         </>
       )}
 

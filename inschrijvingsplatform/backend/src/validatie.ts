@@ -1,4 +1,4 @@
-import type { RegistratieInvoer } from './types';
+import type { ExtraPersoonInvoer, RegistratieInvoer } from './types';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -58,6 +58,42 @@ function leesDeelnemer(d: any, fouten: Record<string, string>) {
   return g;
 }
 
+/** Het aantal extra personen (0 tot 10). */
+function leesAantal(v: unknown, fouten: Record<string, string>): number | undefined {
+  if (v === undefined || v === null || v === '') return undefined;
+  if (typeof v !== 'number' || !Number.isInteger(v) || v < 0 || v > 10) {
+    fouten.aantal = 'Geef een aantal tussen 0 en 10.';
+    return undefined;
+  }
+  return v;
+}
+
+/** De extra personen van een doelgroep: voor- en achternaam, eventueel leerjaar, en hun moment en lesjes. */
+function leesExtra(lijst: unknown, fouten: Record<string, string>): ExtraPersoonInvoer[] | undefined {
+  if (!Array.isArray(lijst)) return undefined;
+  if (lijst.length > 10) {
+    fouten.extra = 'Te veel extra personen.';
+    return undefined;
+  }
+  return lijst.map((p: any) => {
+    let voornaam: string | undefined;
+    let naam: string | undefined;
+    let leerjaar: string | undefined;
+    try {
+      voornaam = tekst(p?.voornaam, 100);
+      naam = tekst(p?.naam, 100);
+      leerjaar = tekst(p?.leerjaar, 50);
+    } catch {
+      fouten.extra = 'Controleer de gegevens van de extra personen.';
+    }
+    if (!voornaam || !naam) fouten.extra = 'Vul van elke extra persoon de voornaam en de naam in.';
+    const dagdelen = Array.isArray(p?.dagdelen) ? p.dagdelen : [];
+    const sessies = Array.isArray(p?.sessies) ? p.sessies : [];
+    if (dagdelen.length > 10 || !dagdelen.every(isUuid) || sessies.length > 20 || !sessies.every(isUuid)) fouten.extra = 'Ongeldige keuze bij een extra persoon.';
+    return { voornaam: voornaam ?? '', naam: naam ?? '', leerjaar, dagdelen, sessies };
+  });
+}
+
 export function valideerRegistratie(body: any): RegistratieInvoer {
   const fouten: Record<string, string> = {};
   const d = body?.deelnemer ?? {};
@@ -106,11 +142,16 @@ export function valideerRegistratie(body: any): RegistratieInvoer {
       doelgroepId: typeof x?.doelgroepId === 'string' ? x.doelgroepId : '',
       dagdelen: Array.isArray(x?.dagdelen) ? x.dagdelen : [],
       sessies: Array.isArray(x?.sessies) ? x.sessies : [],
+      aantal: leesAantal(x?.aantal, fouten),
+      extra: leesExtra(x?.extra, fouten),
     }));
     const goed = lijst.every((x: any) => isUuid(x.doelgroepId) && x.dagdelen.length <= 10 && x.dagdelen.every(isUuid) && x.sessies.length <= 20 && x.sessies.every(isUuid));
     if (!goed) fouten.reeks = 'Ongeldige keuze.';
     else reeks = lijst;
   }
+
+  const aantal = leesAantal(body?.aantal, fouten);
+  const extra = leesExtra(body?.extra, fouten);
 
   if (Object.keys(fouten).length) throw new ValidatieFout(fouten);
 
@@ -119,6 +160,8 @@ export function valideerRegistratie(body: any): RegistratieInvoer {
     dagdelen,
     sessies,
     reeks,
+    aantal,
+    extra,
     turnstileToken: typeof body.turnstileToken === 'string' ? body.turnstileToken : undefined,
     uitnodiging: typeof body.uitnodiging === 'string' && /^[A-Za-z0-9_-]{43}$/.test(body.uitnodiging) ? body.uitnodiging : undefined,
     website: typeof body.website === 'string' ? body.website : undefined,

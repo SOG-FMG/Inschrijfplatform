@@ -121,8 +121,9 @@ export async function verplaatsDagdeel(env: Env, g: Gebruiker, deelnemerId: stri
       .prepare(
         `update inschrijvingen set dagdeel_id = ?2, dag_id = ?3,
            status = case when ?4 = 0 and (select capaciteit from dagdelen where dagdeel_id = ?2) is not null
-                           and (select count(*) from inschrijvingen b where b.dagdeel_id = ?2 and b.sessie_id is null and b.status = 'bevestigd')
-                               >= (select capaciteit from dagdelen where dagdeel_id = ?2)
+                           and (select coalesce(sum(1 + b.aantal_extra), 0) from inschrijvingen b where b.dagdeel_id = ?2 and b.sessie_id is null and b.status = 'bevestigd')
+                               + 1 + (select aantal_extra from inschrijvingen where inschrijving_id = ?1)
+                               > (select capaciteit from dagdelen where dagdeel_id = ?2)
                          then 'volzet' else status end
          where inschrijving_id = ?1`,
       )

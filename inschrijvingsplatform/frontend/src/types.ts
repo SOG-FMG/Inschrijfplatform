@@ -53,6 +53,13 @@ export interface Doelgroep {
   naam: string;
   beschrijving: string | null;
   sessiekeuze: boolean;
+  /** Extra personen bij deze doelgroep: geen, een aantal opgeven (zonder namen), of extra personen inschrijven. */
+  personenModus?: 'geen' | 'aantal' | 'extra';
+  personenMax?: number;
+  /** Eigen hulptekst bij het aantalveld; leeg = de standaardtekst. */
+  personenHulp?: string | null;
+  /** Hoe een extra persoon heet ("kind", "ouder"); leeg = "persoon". */
+  personenNoemer?: string | null;
 }
 
 export interface Evenement {
@@ -107,12 +114,23 @@ export interface DeelnemerInvoer {
   privacyAkkoord: boolean;
 }
 
+export interface ExtraPersoonAanvraag {
+  voornaam: string;
+  naam: string;
+  leerjaar?: string;
+  dagdelen: string[];
+  sessies: string[];
+}
+
 export interface RegistratieAanvraag {
   deelnemer: DeelnemerInvoer;
   dagdelen: string[];
   sessies: string[];
+  /** Het aantal extra personen (doelgroep met "aantal"), of de extra personen zelf (doelgroep met "extra"). */
+  aantal?: number;
+  extra?: ExtraPersoonAanvraag[];
   /** Enkel bij doelgroepen na elkaar: per doelgroep de eigen momenten en lesjes. */
-  reeks?: { doelgroepId: string; dagdelen: string[]; sessies: string[] }[];
+  reeks?: { doelgroepId: string; dagdelen: string[]; sessies: string[]; aantal?: number; extra?: ExtraPersoonAanvraag[] }[];
   turnstileToken?: string;
   /** Token van de uitnodiging (link uit een mail), zodat de inschrijving aan het juiste gezin en kind gekoppeld wordt. */
   uitnodiging?: string;
@@ -191,6 +209,8 @@ export interface RegistratieAntwoord {
   momenten: Moment[];
   keuzes: Keuze[];
   beheerUrl: string;
+  /** Extra personen die mee ingeschreven werden: elk met een eigen referentie, link en bevestiging. */
+  extra?: { voornaam: string; naam: string; referentie: string; momenten: Moment[]; keuzes: Keuze[]; beheerUrl: string }[];
 }
 
 export interface RegistratieOverzicht {

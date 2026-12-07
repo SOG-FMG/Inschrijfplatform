@@ -22,9 +22,11 @@ interface Props {
   onKies: (tijdsblokId: string, sessieId: string) => void;
   fouten: Record<string, string>;
   volzetGemeld?: string;
+  /** Voorvoegsel voor namen en id's, als er meer personen tegelijk op het scherm staan (extra personen). */
+  prefix?: string;
 }
 
-export function SessieKiezer({ dagNaam, dagdeel, doelgroepId, sessiekeuze, keuzes, onKies, fouten, volzetGemeld }: Props) {
+export function SessieKiezer({ dagNaam, dagdeel, doelgroepId, sessiekeuze, keuzes, onKies, fouten, volzetGemeld, prefix = '' }: Props) {
   // Codes die al in een ander tijdsblok gekozen zijn (zelfde lesje niet twee keer)
   const gekozenCodes = new Map<string, string>();
   for (const tb of dagdeel.tijdsblokken) {
@@ -33,8 +35,8 @@ export function SessieKiezer({ dagNaam, dagdeel, doelgroepId, sessiekeuze, keuze
   }
 
   return (
-    <section className="programma" aria-labelledby={`programma-${dagdeel.id}`}>
-      <h3 id={`programma-${dagdeel.id}`} className="programma__titel">
+    <section className="programma" aria-labelledby={`programma-${prefix}${dagdeel.id}`}>
+      <h3 id={`programma-${prefix}${dagdeel.id}`} className="programma__titel">
         {dagNaam} – {dagdeel.naam} <span className="programma__uur">{dagdeel.startUur} – {dagdeel.eindUur}</span>
       </h3>
       <ol className="tijdlijn">
@@ -53,11 +55,11 @@ export function SessieKiezer({ dagNaam, dagdeel, doelgroepId, sessiekeuze, keuze
           const sessies = sessiesVoor(tb, doelgroepId);
           const soort = soortLabel(tb);
           const fout = fouten[tb.id];
-          const naam = `keuze-${tb.id}`;
+          const naam = `keuze-${prefix}${tb.id}`;
           return (
             <li key={tb.id} className="tijdlijn__item">
               <span className="tijdlijn__uur">{tb.startUur}</span>
-              <fieldset className={`veld keuzeblok${fout ? ' veld--fout' : ''}`} id={`veld-${tb.id}`} aria-describedby={fout ? `${naam}-fout` : undefined}>
+              <fieldset className={`veld keuzeblok${fout ? ' veld--fout' : ''}`} id={`veld-${prefix}${tb.id}`} aria-describedby={fout ? `${naam}-fout` : undefined}>
                 <legend>
                   {tb.naam} <span className="keuzeblok__uur">({tb.startUur} – {tb.eindUur})</span>
                   <span className="keuzeblok__vraag">Kies een {soort}</span>

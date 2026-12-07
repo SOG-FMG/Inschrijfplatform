@@ -2,8 +2,8 @@ import { blindeIndex, ontsleutel, sha256, versleutel } from '../../crypto/versle
 import { bereikPerDoelgroep, magDoelgroep } from './doelgroepmomenten';
 import { koppelAanContact, werkContactBij } from '../../kern/contacten';
 import { geldigeUitnodiging, markeerGebruiktStmt } from './uitnodigingen';
-import type { Env, Keuze, Moment, RegistratieInvoer, RegistratieResultaat } from '../../types';
-import { plaatshouders, promoveerWachtlijst, referentie, STATUS_DAGDEEL, STATUS_SESSIE, vandaag } from './capaciteit';
+import type { Env, ExtraPersoonInvoer, ExtraResultaat, Keuze, Moment, RegistratieInvoer, RegistratieResultaat } from '../../types';
+import { plaatshouders, promoveerWachtlijst, referentie, STATUS_SESSIE, statusDagdeel, statusSessie, vandaag } from './capaciteit';
 import { binnen, publiekEvenement } from './evenement';
 import { DbFout, schrijf } from '../../kern/fouten';
 import { door } from './beheer';
@@ -49,25 +49,33 @@ export async function registreer(env: Env, slug: string, invoer: RegistratieInvo
   // Een deel is wat één doelgroep kiest. Gewoon: één deel (de gekozen doelgroep). Na elkaar: één deel per doelgroep van
   // het evenement, in de volgorde van het formulier. Valt het aantal doelgroepen onder twee, dan geldt de gewone stroom,
   // net als op het formulier (publiekEvenement).
+  // Bij een deel hoort ook het aantal extra personen ('aantal') of de extra personen zelf ('extra'), afhankelijk van hoe
+  // de doelgroep is ingesteld. Een extra persoon is een eigen deelnemer met een eigen moment en lesjes.
+  type Deel = { doelgroepId: string; dagdelen: string[]; sessies: string[]; aantal?: number; extra?: ExtraPersoonInvoer[] };
   const groepAantal = (await db.prepare(`select count(*) as n from doelgroepen where evenement_id = ?`).bind(e.evenement_id).first<{ n: number }>())?.n ?? 0;
   const naElkaar = e.doelgroepen_na_elkaar === 1 && groepAantal >= 2;
-  const delen = naElkaar ? (invoer.reeks ?? []) : [{ doelgroepId: d.doelgroepId, dagdelen: invoer.dagdelen, sessies: invoer.sessies }];
+  const delen: Deel[] = naElkaar
+    ? (invoer.reeks ?? [])
+    : [{ doelgroepId: d.doelgroepId ?? '', dagdelen: invoer.dagdelen, sessies: invoer.sessies, aantal: invoer.aantal, extra: invoer.extra }];
   if (naElkaar && (delen.length !== groepAantal || new Set(delen.map((x) => x.doelgroepId)).size !== groepAantal)) throw new DbFout('ONGELDIGE_DOELGROEP');
-  for (const deel of delen) {
+  const extras = delen.flatMap((deel) => (deel.extra ?? []).map((p) => ({ ...p, doelgroepId: deel.doelgroepId })));
+  for (const deel of [...delen, ...extras]) {
     if (new Set(deel.dagdelen).size !== deel.dagdelen.length || deel.dagdelen.length === 0 || deel.dagdelen.length > e.max_dagdelen) throw new DbFout('ONGELDIG_AANTAL_DAGDELEN');
     if (new Set(deel.sessies).size !== deel.sessies.length) throw new DbFout('ONGELDIGE_SESSIEKEUZE');
   }
-  // Optelsom voor het opzoeken en invoegen; elke keuze wordt hieronder nog per deel gecontroleerd.
-  const dagdelen = [...new Set(delen.flatMap((x) => x.dagdelen))];
-  const sessies = [...new Set(delen.flatMap((x) => x.sessies))];
+  // Optelsom voor het opzoeken en invoegen; elke keuze wordt hieronder nog per persoon gecontroleerd.
+  const hoofdDagdelen = [...new Set(delen.flatMap((x) => x.dagdelen))];
+  const hoofdSessies = [...new Set(delen.flatMap((x) => x.sessies))];
+  const dagdelen = [...new Set([...hoofdDagdelen, ...extras.flatMap((x) => x.dagdelen)])];
+  const sessies = [...new Set([...hoofdSessies, ...extras.flatMap((x) => x.sessies)])];
   // Hetzelfde moment of lesje bij twee doelgroepen mag enkel als het evenement dat toelaat (doelgroepen_dubbel).
   const dubbel = e.doelgroepen_dubbel === 1;
-  if (!dubbel && delen.flatMap((x) => x.dagdelen).length !== dagdelen.length) throw new DbFout('ZELFDE_MOMENT_DUBBEL');
-  if (!dubbel && delen.flatMap((x) => x.sessies).length !== sessies.length) throw new DbFout('ONGELDIGE_SESSIEKEUZE');
+  if (!dubbel && delen.flatMap((x) => x.dagdelen).length !== hoofdDagdelen.length) throw new DbFout('ZELFDE_MOMENT_DUBBEL');
+  if (!dubbel && delen.flatMap((x) => x.sessies).length !== hoofdSessies.length) throw new DbFout('ONGELDIGE_SESSIEKEUZE');
 
   const eid = e.evenement_id;
   const [groepenR, dagdelenR, sessiesR, verplichtR, schoolR] = await db.batch<any>([
-    db.prepare(`select doelgroep_id, sessiekeuze from doelgroepen where evenement_id = ?`).bind(eid),
+    db.prepare(`select doelgroep_id, sessiekeuze, personen_modus, personen_max from doelgroepen where evenement_id = ?`).bind(eid),
     db
       .prepare(
         `select dd.dagdeel_id, dd.naam, dd.start_uur, dd.eind_uur, d.naam as dag, d.sessiekeuze_tot
@@ -96,7 +104,8 @@ export async function registreer(env: Env, slug: string, invoer: RegistratieInvo
     db.prepare(`select count(*) as n from scholen where school_id = ?`).bind(d.schoolId ?? ''),
   ]);
 
-  const groepen = groepenR.results as { doelgroep_id: string; sessiekeuze: number }[];
+  type Groep = { doelgroep_id: string; sessiekeuze: number; personen_modus: string; personen_max: number };
+  const groepen = groepenR.results as Groep[];
   if (d.schoolId && schoolR.results[0].n === 0) throw new DbFout('ONGELDIGE_GEGEVENS');
 
   // Dagdelen. Een doelgroep kan eigen momenten hebben (doelgroepmomenten.ts): wat niet voor haar bedoeld is,
@@ -107,34 +116,32 @@ export async function registreer(env: Env, slug: string, invoer: RegistratieInvo
   const keuzeOpen = new Map(gekozenDagdelen.map((dd) => [dd.dagdeel_id, dd.sessiekeuze_tot == null || nu <= Date.parse(dd.sessiekeuze_tot)]));
   const gekozen = sessiesR.results as any[];
 
-  // Elk deel apart: doelgroep (verplicht zodra het evenement doelgroepen heeft), moment, sessies en verplichte blokken.
-  for (const deel of delen) {
-    const groep = groepen.find((g) => g.doelgroep_id === deel.doelgroepId);
-    if (groepen.length && !groep) throw new DbFout('ONGELDIGE_DOELGROEP');
-    if (groep && !groep.sessiekeuze && deel.sessies.length) throw new DbFout('GEEN_SESSIEKEUZE_VOOR_DOELGROEP');
-    if (deel.dagdelen.some((id) => !magDoelgroep(bereik, groep?.doelgroep_id, 'dagdelen', id))) throw new DbFout('ONGELDIG_DAGDEEL');
+  // Het moment en de lesjes van één persoon bij één doelgroep: moment, sessies en verplichte blokken.
+  const controleerKeuze = (groep: Groep | undefined, p: { dagdelen: string[]; sessies: string[] }) => {
+    if (groep && !groep.sessiekeuze && p.sessies.length) throw new DbFout('GEEN_SESSIEKEUZE_VOOR_DOELGROEP');
+    if (p.dagdelen.some((id) => !magDoelgroep(bereik, groep?.doelgroep_id, 'dagdelen', id))) throw new DbFout('ONGELDIG_DAGDEEL');
 
     // Sessies: geldig, binnen de gekozen dagdelen, juiste doelgroep, keuze nog open
-    const eigen = gekozen.filter((s) => deel.sessies.includes(s.sessie_id));
+    const eigen = gekozen.filter((s) => p.sessies.includes(s.sessie_id));
     const geldig = eigen.filter(
       (s) =>
         s.type === 'keuze' &&
         s.status === 'open' &&
         s.zichtbaar === 1 &&
         s.blok_zichtbaar === 1 &&
-        deel.dagdelen.includes(s.dagdeel_id) &&
+        p.dagdelen.includes(s.dagdeel_id) &&
         keuzeOpen.get(s.dagdeel_id) === true &&
         magDoelgroep(bereik, groep?.doelgroep_id, 'tijdsblokken', s.tijdsblok_id) &&
         (s.doelgroep_id == null || s.doelgroep_id === groep?.doelgroep_id),
     );
-    if (geldig.length !== deel.sessies.length) throw new DbFout('ONGELDIGE_SESSIEKEUZE');
+    if (geldig.length !== p.sessies.length) throw new DbFout('ONGELDIGE_SESSIEKEUZE');
     if (new Set(eigen.map((s) => s.tijdsblok_id)).size !== eigen.length) throw new DbFout('MEERDERE_SESSIES_IN_TIJDSBLOK');
     const eigenCodes = eigen.filter((s) => s.uniek_per_deelnemer === 1 && s.code != null).map((s) => s.code);
     if (new Set(eigenCodes).size !== eigenCodes.length) throw new DbFout('ZELFDE_ONDERDEEL_DUBBEL');
     if (!groep || groep.sessiekeuze) {
       const ontbreekt = (verplichtR.results as { tijdsblok_id: string; dagdeel_id: string }[]).some(
         (t) =>
-          deel.dagdelen.includes(t.dagdeel_id) &&
+          p.dagdelen.includes(t.dagdeel_id) &&
           keuzeOpen.get(t.dagdeel_id) &&
           // Een verplicht tijdsblok dat deze doelgroep niet te zien krijgt, kan ze ook niet kiezen.
           magDoelgroep(bereik, groep?.doelgroep_id, 'tijdsblokken', t.tijdsblok_id) &&
@@ -142,11 +149,24 @@ export async function registreer(env: Env, slug: string, invoer: RegistratieInvo
       );
       if (ontbreekt) throw new DbFout('VERPLICHT_TIJDSBLOK_ONTBREEKT');
     }
+  };
+
+  for (const deel of delen) {
+    const groep = groepen.find((g) => g.doelgroep_id === deel.doelgroepId);
+    if (groepen.length && !groep) throw new DbFout('ONGELDIGE_DOELGROEP');
+    // Extra personen: enkel zoals de doelgroep dat toelaat.
+    const aantal = deel.aantal ?? 0;
+    if (aantal > 0 && (groep?.personen_modus !== 'aantal' || aantal > groep.personen_max)) throw new DbFout('ONGELDIG_AANTAL_PERSONEN');
+    const aantalExtra = deel.extra?.length ?? 0;
+    if (aantalExtra > 0 && (groep?.personen_modus !== 'extra' || aantalExtra > groep.personen_max)) throw new DbFout('ONGELDIG_AANTAL_PERSONEN');
+    controleerKeuze(groep, deel);
+    for (const p of deel.extra ?? []) controleerKeuze(groep, p);
   }
-  // Over alle delen heen: één lesje per tijdsblok, en een lesje met een code maar één keer (tenzij dubbel mag).
+  // Over alle delen van de hoofdpersoon heen: één lesje per tijdsblok, en een lesje met een code maar één keer (tenzij dubbel mag).
   if (!dubbel) {
-    if (new Set(gekozen.map((s) => s.tijdsblok_id)).size !== gekozen.length) throw new DbFout('MEERDERE_SESSIES_IN_TIJDSBLOK');
-    const codes = gekozen.filter((s) => s.uniek_per_deelnemer === 1 && s.code != null).map((s) => s.code);
+    const hoofd = gekozen.filter((s) => hoofdSessies.includes(s.sessie_id));
+    if (new Set(hoofd.map((s) => s.tijdsblok_id)).size !== hoofd.length) throw new DbFout('MEERDERE_SESSIES_IN_TIJDSBLOK');
+    const codes = hoofd.filter((s) => s.uniek_per_deelnemer === 1 && s.code != null).map((s) => s.code);
     if (new Set(codes).size !== codes.length) throw new DbFout('ZELFDE_ONDERDEEL_DUBBEL');
   }
 
@@ -187,13 +207,47 @@ export async function registreer(env: Env, slug: string, invoer: RegistratieInvo
     throw new DubbeleInschrijving(alIngeschreven.deelnemer_id, alIngeschreven.dubbel_hash !== dubbelHash);
   }
 
-  // Elke inschrijving krijgt de doelgroep van haar deel mee.
-  const dagdeelRijen = delen.flatMap((deel) => deel.dagdelen.map((dagdeelId) => ({ dagdeelId, doelgroepId: deel.doelgroepId || null })));
+  // Extra personen: eigen deelnemer met eigen gegevens (de rest neemt die over van de hoofdpersoon), tokens en dubbelcontrole.
+  const extraDeelnemers = await Promise.all(
+    extras.map(async (p) => {
+      const hash = await blindeIndex(env, 'dubbel', eid, d.email, p.naam.toLowerCase(), p.voornaam.toLowerCase());
+      const kopp = await koppelAanContact(env, contactGegevens, { voornaam: p.voornaam, naam: p.naam }, koppeling.contactId);
+      const token = nieuwToken();
+      return {
+        ...p,
+        id: crypto.randomUUID(),
+        hash,
+        koppeling: kopp,
+        token,
+        tokenHash: await sha256(token),
+        checkinToken: nieuwToken(),
+        enc: [await v(p.naam), await v(p.voornaam), ...enc.slice(2, 10), hash],
+      };
+    }),
+  );
+  const nieuweHashes = [dubbelHash, ...extraDeelnemers.map((x) => x.hash)];
+  if (new Set(nieuweHashes).size !== nieuweHashes.length) throw new DbFout('EXTRA_PERSOON_DUBBEL');
+  if (extraDeelnemers.length) {
+    const bestaat = await db
+      .prepare(`select 1 as x from deelnemers where evenement_id = ? and dubbel_hash in (${plaatshouders(extraDeelnemers.length)}) limit 1`)
+      .bind(eid, ...extraDeelnemers.map((x) => x.hash))
+      .first();
+    if (bestaat) throw new DbFout('EXTRA_PERSOON_DUBBEL');
+  }
+
+  // Elke inschrijving krijgt de doelgroep van haar deel mee, en het aantal extra personen dat daarbij hoort.
+  type Rij = { doelgroepId: string | null; aantal: number };
+  const dagdeelRijen = delen.flatMap((deel) => deel.dagdelen.map((dagdeelId) => ({ dagdeelId, doelgroepId: deel.doelgroepId || null, aantal: deel.aantal ?? 0 })));
   const sessieRijen = delen.flatMap((deel) =>
-    deel.sessies.map((sid) => ({ s: gekozen.find((x) => x.sessie_id === sid)!, doelgroepId: deel.doelgroepId || null })),
+    deel.sessies.map((sid) => ({ s: gekozen.find((x) => x.sessie_id === sid)!, doelgroepId: deel.doelgroepId || null, aantal: deel.aantal ?? 0 })),
   );
 
-  const stmts = [
+  /** Het insert-statement voor een deelnemer, met de rijen voor zijn momenten en lesjes erachter. */
+  const persoonStmts = (
+    id: string, doelgroepId: string | null, gegevens: unknown[], leerjaar: string | null, tokenHash: string, checkin: string,
+    kopp: { contactId: string; persoonId: string },
+    dagRijen: (Rij & { dagdeelId: string })[], sesRijen: (Rij & { s: any })[],
+  ) => [
     db
       .prepare(
         `insert into deelnemers (deelnemer_id, evenement_id, doelgroep_id, naam_enc, voornaam_enc, email_enc,
@@ -201,33 +255,50 @@ export async function registreer(env: Env, slug: string, invoer: RegistratieInvo
            email_hash, dubbel_hash, school_id, gemeente, leerjaar, privacy_akkoord_op, beheer_token_hash, contact_id, persoon_id, checkin_token, checkin_gemaild_op)
          values (${plaatshouders(23)})`,
       )
-      .bind(deelnemerId, eid, delen[0]?.doelgroepId || null, ...enc, d.schoolId ?? null, d.gemeente ?? null, d.leerjaar ?? null,
-        new Date(nu).toISOString(), tokenHash, koppeling.contactId, koppeling.persoonId, checkinToken, new Date(nu).toISOString()),
-    ...dagdeelRijen.map((r) =>
+      .bind(id, eid, doelgroepId, ...gegevens, d.schoolId ?? null, d.gemeente ?? null, leerjaar,
+        new Date(nu).toISOString(), tokenHash, kopp.contactId, kopp.persoonId, checkin, new Date(nu).toISOString()),
+    ...dagRijen.map((r) =>
       db
         .prepare(
-          `insert into inschrijvingen (inschrijving_id, deelnemer_id, evenement_id, dag_id, dagdeel_id, status, doelgroep_id)
-           select ?1, ?2, ?3, dd.dag_id, dd.dagdeel_id, ${STATUS_DAGDEEL}, ?5
+          `insert into inschrijvingen (inschrijving_id, deelnemer_id, evenement_id, dag_id, dagdeel_id, status, doelgroep_id, aantal_extra)
+           select ?1, ?2, ?3, dd.dag_id, dd.dagdeel_id, ${statusDagdeel('(1 + ?6)')}, ?5, ?6
            from dagdelen dd where dd.dagdeel_id = ?4`,
         )
-        .bind(crypto.randomUUID(), deelnemerId, eid, r.dagdeelId, r.doelgroepId),
+        .bind(crypto.randomUUID(), id, eid, r.dagdeelId, r.doelgroepId, r.aantal),
     ),
-    ...sessieRijen.map((r) =>
+    ...sesRijen.map((r) =>
       db
         .prepare(
-          `insert into inschrijvingen (inschrijving_id, deelnemer_id, evenement_id, dag_id, dagdeel_id, tijdsblok_id, sessie_id, status, doelgroep_id)
-           select ?1, ?2, ?3, dd.dag_id, dd.dagdeel_id, s.tijdsblok_id, s.sessie_id, ${STATUS_SESSIE}, ?5
+          `insert into inschrijvingen (inschrijving_id, deelnemer_id, evenement_id, dag_id, dagdeel_id, tijdsblok_id, sessie_id, status, doelgroep_id, aantal_extra)
+           select ?1, ?2, ?3, dd.dag_id, dd.dagdeel_id, s.tijdsblok_id, s.sessie_id, ${statusSessie('(1 + ?6)')}, ?5, ?6
            from sessies s join tijdsblokken t on t.tijdsblok_id = s.tijdsblok_id join dagdelen dd on dd.dagdeel_id = t.dagdeel_id
            where s.sessie_id = ?4
            returning status`,
         )
-        .bind(crypto.randomUUID(), deelnemerId, eid, r.s.sessie_id, r.doelgroepId),
+        .bind(crypto.randomUUID(), id, eid, r.s.sessie_id, r.doelgroepId, r.aantal),
     ),
-    // Als laatste, zodat de resultaten van de sessies (hierboven) op hun plaats blijven.
+  ];
+
+  const hoofdStmts = persoonStmts(deelnemerId, delen[0]?.doelgroepId || null, enc, d.leerjaar ?? null, tokenHash, checkinToken, koppeling, dagdeelRijen, sessieRijen);
+  const extraBlokken = extraDeelnemers.map((x) => {
+    const dagRijen = x.dagdelen.map((dagdeelId) => ({ dagdeelId, doelgroepId: x.doelgroepId || null, aantal: 0 }));
+    const sesRijen = x.sessies.map((sid) => ({ s: gekozen.find((g) => g.sessie_id === sid)!, doelgroepId: x.doelgroepId || null, aantal: 0 }));
+    return { x, dagRijen, sesRijen, stmts: persoonStmts(x.id, x.doelgroepId || null, x.enc, x.leerjaar ?? d.leerjaar ?? null, x.tokenHash, x.checkinToken, x.koppeling, dagRijen, sesRijen) };
+  });
+
+  const stmts = [
+    ...hoofdStmts,
+    // Als laatste van de hoofdpersoon, zodat de resultaten van de sessies (hierboven) op hun plaats blijven.
     ...(uitnodiging ? [markeerGebruiktStmt(env, uitnodiging.uitnodigingId, deelnemerId)] : []),
     // De triggers tellen elke ingevoegde rij als wijziging; een nieuwe inschrijving begint bij versie 1.
     db.prepare(`update deelnemers set checkin_versie = 1, gewijzigd_op = null where deelnemer_id = ?`).bind(deelnemerId),
   ];
+  // De extra personen komen erna; hun statementblokken beginnen op een vaste plaats, voor de statussen hieronder.
+  const begin: number[] = [];
+  for (const blok of extraBlokken) {
+    begin.push(stmts.length);
+    stmts.push(...blok.stmts, db.prepare(`update deelnemers set checkin_versie = 1, gewijzigd_op = null where deelnemer_id = ?`).bind(blok.x.id));
+  }
 
   let resultaten: D1Result[];
   try {
@@ -237,14 +308,30 @@ export async function registreer(env: Env, slug: string, invoer: RegistratieInvo
     throw fout;
   }
 
-  const statussen = resultaten.slice(1 + dagdeelRijen.length, 1 + dagdeelRijen.length + sessieRijen.length).map((r) => (r.results[0] as { status: string }).status);
-  const momenten: Moment[] = gekozenDagdelen.map((dd) => ({
-    dagdeelId: dd.dagdeel_id, dag: dd.dag, dagdeel: dd.naam, startUur: dd.start_uur, eindUur: dd.eind_uur,
+  const statussenVan = (start: number, dagN: number, sesN: number) =>
+    resultaten.slice(start + 1 + dagN, start + 1 + dagN + sesN).map((r) => (r.results[0] as { status: string }).status);
+  const momentenVan = (ids: string[]): Moment[] =>
+    gekozenDagdelen.filter((dd) => ids.includes(dd.dagdeel_id)).map((dd) => ({
+      dagdeelId: dd.dagdeel_id, dag: dd.dag, dagdeel: dd.naam, startUur: dd.start_uur, eindUur: dd.eind_uur,
+    }));
+  const keuzesVan = (rijen: { s: any }[], statussen: string[]): Keuze[] =>
+    rijen.map(({ s }, i) => ({ sessieId: s.sessie_id, titel: s.titel, tijdsblok: s.tijdsblok, startUur: s.start_uur, locatie: s.locatie, status: statussen[i] }));
+
+  const momenten = momentenVan(hoofdDagdelen);
+  const keuzes = keuzesVan(sessieRijen, statussenVan(0, dagdeelRijen.length, sessieRijen.length));
+  const extraResultaat: ExtraResultaat[] = extraBlokken.map((blok, i) => ({
+    deelnemerId: blok.x.id,
+    voornaam: blok.x.voornaam,
+    naam: blok.x.naam,
+    referentie: referentie(blok.x.id),
+    evenement: e.titel,
+    contactEmail: e.contact_email,
+    token: blok.x.token,
+    checkinToken: blok.x.checkinToken,
+    momenten: momentenVan(blok.x.dagdelen),
+    keuzes: keuzesVan(blok.sesRijen, statussenVan(begin[i], blok.dagRijen.length, blok.sesRijen.length)),
   }));
-  const keuzes: Keuze[] = sessieRijen.map(({ s }, i) => ({
-    sessieId: s.sessie_id, titel: s.titel, tijdsblok: s.tijdsblok, startUur: s.start_uur, locatie: s.locatie, status: statussen[i],
-  }));
-  return { deelnemerId, referentie: referentie(deelnemerId), evenement: e.titel, contactEmail: e.contact_email, momenten, keuzes };
+  return { deelnemerId, referentie: referentie(deelnemerId), evenement: e.titel, contactEmail: e.contact_email, momenten, keuzes, ...(extraResultaat.length ? { extra: extraResultaat } : {}) };
 }
 
 /** Vult bij een volzet-fout aan wélk dagdeel/welke sessie volzet is (id + titel voor de melding). */
@@ -253,7 +340,7 @@ async function welkeIsVolzet(env: Env, fout: DbFout, dagdelen: string[], sessies
     const s = await env.DB.prepare(
       `select s.sessie_id, s.titel from sessies s
        where s.sessie_id in (${plaatshouders(sessies.length)}) and s.capaciteit is not null and s.wachtlijst_toegelaten = 0
-         and (select count(*) from inschrijvingen b where b.sessie_id = s.sessie_id and b.status = 'bevestigd') >= s.capaciteit
+         and (select coalesce(sum(1 + b.aantal_extra), 0) from inschrijvingen b where b.sessie_id = s.sessie_id and b.status = 'bevestigd') >= s.capaciteit
        limit 1`,
     )
       .bind(...sessies)
@@ -263,7 +350,7 @@ async function welkeIsVolzet(env: Env, fout: DbFout, dagdelen: string[], sessies
     const dd = await env.DB.prepare(
       `select dd.dagdeel_id from dagdelen dd
        where dd.dagdeel_id in (${plaatshouders(dagdelen.length)}) and dd.capaciteit is not null
-         and (select count(*) from inschrijvingen b
+         and (select coalesce(sum(1 + b.aantal_extra), 0) from inschrijvingen b
               where b.dagdeel_id = dd.dagdeel_id and b.sessie_id is null and b.status = 'bevestigd') >= dd.capaciteit
        limit 1`,
     )
@@ -352,6 +439,9 @@ export async function registratieViaToken(env: Env, tokenHash: string) {
 }
 
 type MetGroep<T> = T & { doelgroepId?: string | null };
+
+/** Het aantal extra personen dat bij deze deelnemer en doelgroep hoort (staat op de momentrij); ?2 = deelnemer, ?4 = doelgroep. */
+const EIGEN_AANTAL = `coalesce((select max(x.aantal_extra) from inschrijvingen x where x.deelnemer_id = ?2 and x.doelgroep_id is ?4 and x.sessie_id is null and x.status <> 'geannuleerd'), 0)`;
 
 /**
  * Wat de inschrijver nog kan kiezen, per doelgroep: de eigen dagdelen (zoals op het formulier, met vrije plaatsen)
@@ -509,8 +599,8 @@ export async function wijzigKeuzesViaToken(env: Env, tokenHash: string, sessies:
       ...erbij.map((r) =>
         db
           .prepare(
-            `insert into inschrijvingen (inschrijving_id, deelnemer_id, evenement_id, dag_id, dagdeel_id, tijdsblok_id, sessie_id, status, doelgroep_id)
-             select ?1, ?2, d.evenement_id, dd.dag_id, dd.dagdeel_id, s.tijdsblok_id, s.sessie_id, ${STATUS_SESSIE}, ?4
+            `insert into inschrijvingen (inschrijving_id, deelnemer_id, evenement_id, dag_id, dagdeel_id, tijdsblok_id, sessie_id, status, doelgroep_id, aantal_extra)
+             select ?1, ?2, d.evenement_id, dd.dag_id, dd.dagdeel_id, s.tijdsblok_id, s.sessie_id, ${statusSessie(`(1 + ${EIGEN_AANTAL})`)}, ?4, ${EIGEN_AANTAL}
              from sessies s join tijdsblokken t on t.tijdsblok_id = s.tijdsblok_id join dagdelen dd on dd.dagdeel_id = t.dagdeel_id
              join evenement_dagen d on d.dag_id = dd.dag_id
              where s.sessie_id = ?3`,

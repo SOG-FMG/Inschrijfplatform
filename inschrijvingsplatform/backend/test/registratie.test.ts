@@ -2451,3 +2451,44 @@ describe('"Ruime test": steekproef van echte inschrijvingen voor de bevestigings
     expect((velden!.beheerlink as { html: string }).html).not.toContain('/beheer/');
   });
 });
+
+describe('extra personen per doelgroep', () => {
+  const zetGroep = (id: string, waarden: any) => api('PATCH', `/api/beheer/instellingen/doelgroep/${id}`, { waarden });
+  const post = (body: any) => api('POST', `/api/evenementen/${SLUG}/registraties`, body);
+
+  test('geen: een aantal of extra personen meesturen wordt geweigerd', async () => {
+    await zetGroep(groepA.id, { personen_modus: 'geen' });
+    expect((await post({ deelnemer: deelnemer(), dagdelen: [vm1.id], sessies: [], aantal: 2 })).data.fout).toBe('ONGELDIG_AANTAL_PERSONEN');
+    expect((await post({ deelnemer: deelnemer(), dagdelen: [vm1.id], sessies: [], extra: [{ voornaam: 'Z', naam: 'Y', dagdelen: [vm1.id], sessies: [] }] })).data.fout).toBe('ONGELDIG_AANTAL_PERSONEN');
+  });
+
+  test('aantal: nemen plaatsen in, binnen het maximum', async () => {
+    expect((await zetGroep(groepA.id, { personen_modus: 'aantal', personen_max: 2 })).status).toBe(200);
+    const pub = (await api('GET', `/api/evenementen/${SLUG}`)).data.doelgroepen.find((g: any) => g.id === groepA.id);
+    expect(pub.personenModus).toBe('aantal');
+    expect(pub.personenMax).toBe(2);
+    expect((await post({ deelnemer: deelnemer(), dagdelen: [vm1.id], sessies: [], aantal: 3 })).data.fout).toBe('ONGELDIG_AANTAL_PERSONEN');
+    const ok = await post({ deelnemer: deelnemer(), dagdelen: [vm1.id], sessies: [], aantal: 2 });
+    expect(ok.status).toBe(201);
+    const r = await een<{ aantal_extra: number }>(`select aantal_extra from inschrijvingen order by rowid desc limit 1`);
+    expect(r!.aantal_extra).toBe(2);
+  });
+
+  test('extra: elke extra persoon krijgt een eigen deelnemer, referentie en link', async () => {
+    expect((await zetGroep(groepA.id, { personen_modus: 'extra', personen_max: 2 })).status).toBe(200);
+    const ok = await post({
+      deelnemer: deelnemer(), dagdelen: [vm1.id], sessies: [],
+      extra: [{ voornaam: 'Broer', naam: 'Test', leerjaar: '6de leerjaar', dagdelen: [vm1.id], sessies: [] }],
+    });
+    expect(ok.status).toBe(201);
+    expect(ok.data.extra).toHaveLength(1);
+    expect(ok.data.extra[0].referentie).toBeTruthy();
+    expect(ok.data.extra[0].referentie).not.toBe(ok.data.referentie);
+    expect(ok.data.extra[0].beheerUrl).toContain('/beheer/');
+    // Zonder naam of boven het maximum wordt geweigerd.
+    expect((await post({ deelnemer: deelnemer(), dagdelen: [vm1.id], sessies: [], extra: [{ voornaam: '', naam: 'X', dagdelen: [vm1.id], sessies: [] }] })).status).toBe(400);
+    const drie = Array.from({ length: 3 }, (_, i) => ({ voornaam: `E${i}`, naam: 'T', dagdelen: [vm1.id], sessies: [] }));
+    expect((await post({ deelnemer: deelnemer(), dagdelen: [vm1.id], sessies: [], extra: drie })).data.fout).toBe('ONGELDIG_AANTAL_PERSONEN');
+    await zetGroep(groepA.id, { personen_modus: 'geen' });
+  });
+});

@@ -200,8 +200,8 @@ export async function mijnSessies(env: Env, s: Sessiegever) {
   const { results } = await env.DB.prepare(
     `select s.sessie_id as id, s.titel, e.titel as evenement, d.naam as dag, d.datum, t.naam as tijdsblok, t.start_uur as startUur,
             t.eind_uur as eindUur, coalesce(l.lokaal, l.naam) as lokaal, s.capaciteit,
-            (select count(*) from inschrijvingen i where i.sessie_id = s.sessie_id and i.status = 'bevestigd') as bevestigd,
-            (select count(*) from inschrijvingen i where i.sessie_id = s.sessie_id and i.status = 'wachtlijst') as wachtlijst
+            (select coalesce(sum(1 + i.aantal_extra), 0) from inschrijvingen i where i.sessie_id = s.sessie_id and i.status = 'bevestigd') as bevestigd,
+            (select coalesce(sum(1 + i.aantal_extra), 0) from inschrijvingen i where i.sessie_id = s.sessie_id and i.status = 'wachtlijst') as wachtlijst
      from sessie_sessiegevers sg join sessies s on s.sessie_id = sg.sessie_id
      join tijdsblokken t on t.tijdsblok_id = s.tijdsblok_id join dagdelen dd on dd.dagdeel_id = t.dagdeel_id
      join evenement_dagen d on d.dag_id = dd.dag_id join evenementen e on e.evenement_id = d.evenement_id

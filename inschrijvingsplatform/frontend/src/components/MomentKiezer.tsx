@@ -10,6 +10,8 @@ interface Props {
   doelgroepId: string;
   /** Momenten die al bij een andere doelgroep gekozen zijn (dagdeel-id → naam van die doelgroep): grijs en niet te kiezen. */
   alGekozenBij?: Record<string, string>;
+  /** Voorvoegsel voor namen en id's, als er meer personen tegelijk op het scherm staan (extra personen). */
+  prefix?: string;
 }
 
 /** Mag deze doelgroep dit moment of tijdsblok zien? `null` in doelgroepen betekent: iedereen mag. */
@@ -24,7 +26,7 @@ export function plaatsenTekst(vrij: number | null, capaciteit: number | null): s
 }
 
 /** Keuze van dag + dagdeel. Eén keuze (rondjes) of meerdere (vinkjes) volgens maxDagdelen. */
-export function MomentKiezer({ evenement, gekozen, onWijzig, fout, toonSessiekeuzeInfo, doelgroepId, alGekozenBij }: Props) {
+export function MomentKiezer({ evenement, gekozen, onWijzig, fout, toonSessiekeuzeInfo, doelgroepId, alGekozenBij, prefix = '' }: Props) {
   const meerdere = evenement.maxDagdelen > 1;
   const dagdelenVan = (dag: Evenement['dagen'][number]) => dag.dagdelen.filter((dd) => voorDoelgroep(dd.doelgroepen, doelgroepId));
 
@@ -35,7 +37,7 @@ export function MomentKiezer({ evenement, gekozen, onWijzig, fout, toonSessiekeu
   };
 
   return (
-    <fieldset className={`veld${fout ? ' veld--fout' : ''}`} id="veld-dagdelen" aria-describedby={fout ? 'dagdelen-fout' : undefined}>
+    <fieldset className={`veld${fout ? ' veld--fout' : ''}`} id={`veld-${prefix}dagdelen`} aria-describedby={fout ? `${prefix}dagdelen-fout` : undefined}>
       <legend>
         {meerdere ? `Kies je moment(en) – maximaal ${evenement.maxDagdelen}` : 'Kies de datum en het dagdeel dat jou past'}
         <span className="verplicht" aria-hidden="true"> *</span>
@@ -56,7 +58,7 @@ export function MomentKiezer({ evenement, gekozen, onWijzig, fout, toonSessiekeu
                 <label key={dd.id} className={`kaart${actief ? ' kaart--actief' : ''}${vol ? ' kaart--vol' : ''}`}>
                   <input
                     type={meerdere ? 'checkbox' : 'radio'}
-                    name="dagdeel"
+                    name={`${prefix}dagdeel`}
                     value={dd.id}
                     checked={actief}
                     disabled={vol}
@@ -75,7 +77,7 @@ export function MomentKiezer({ evenement, gekozen, onWijzig, fout, toonSessiekeu
           </div>
         </div>
       ))}
-      {fout && <p className="foutmelding" id="dagdelen-fout">{fout}</p>}
+      {fout && <p className="foutmelding" id={`${prefix}dagdelen-fout`}>{fout}</p>}
     </fieldset>
   );
 }

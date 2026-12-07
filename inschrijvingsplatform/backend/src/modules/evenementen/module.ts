@@ -120,8 +120,15 @@ export default defineModule({
         const checkin = { basisUrl: basisUrl(env), token: checkinToken, versie: 1 };
         stuurEnLog(env, ctx, resultaat.deelnemerId, bevestigingsmail(resultaat, invoer.deelnemer.email, invoer.deelnemer.voornaam, beheerUrl, checkin));
 
-        const { deelnemerId: _intern, ...publiek } = resultaat;
-        return json({ ...publiek, beheerUrl }, 201);
+        // Elke extra persoon krijgt een eigen bevestiging (handig om door te sturen), met eigen link en QR-code.
+        const extra = (resultaat.extra ?? []).map((x) => {
+          const url = `${basisUrl(env)}/beheer/${x.token}`;
+          stuurEnLog(env, ctx, x.deelnemerId, bevestigingsmail(x, invoer.deelnemer.email, x.voornaam, url, { basisUrl: basisUrl(env), token: x.checkinToken, versie: 1 }));
+          return { voornaam: x.voornaam, naam: x.naam, referentie: x.referentie, momenten: x.momenten, keuzes: x.keuzes, beheerUrl: url };
+        });
+
+        const { deelnemerId: _intern, extra: _extra, ...publiek } = resultaat;
+        return json({ ...publiek, beheerUrl, ...(extra.length ? { extra } : {}) }, 201);
       },
     },
     {
@@ -511,6 +518,8 @@ export default defineModule({
     DUBBELE_INSCHRIJVING: [409, 'Deze deelnemer is al ingeschreven met dit e-mailadres. Bekijk je bevestigingsmail.'],
     ONGELDIGE_SESSIEKEUZE: [400, 'Een gekozen onderdeel is niet meer beschikbaar. Vernieuw de pagina.'],
     MEERDERE_SESSIES_IN_TIJDSBLOK: [400, 'Kies maximaal één onderdeel per tijdsblok.'],
+    ONGELDIG_AANTAL_PERSONEN: [400, 'Het aantal extra personen klopt niet met wat bij deze keuze kan.'],
+    EXTRA_PERSOON_DUBBEL: [409, 'Een van de personen staat al ingeschreven of komt dubbel voor. Controleer de namen.'],
     ZELFDE_MOMENT_DUBBEL: [400, 'Je koos hetzelfde moment bij twee onderdelen. Kies bij elk onderdeel een ander moment.'],
     ZELFDE_ONDERDEEL_DUBBEL: [400, 'Je koos twee keer hetzelfde onderdeel. Kies iets anders.'],
     VERPLICHT_TIJDSBLOK_ONTBREEKT: [400, 'Maak een keuze voor elk verplicht tijdsblok.'],
