@@ -252,7 +252,7 @@ function metWijzigen(r: DemoRegistratie): RegistratieOverzicht {
       if (tb.type === 'keuze') keuzes[tb.id] = tb.sessies.find((s) => r.sessies.includes(s.id))?.id ?? '';
     }
   }
-  return { ...r.overzicht, wijzigen: { doelgroepId: r.doelgroepId ?? '', dagen, keuzes } };
+  return { ...r.overzicht, wijzigen: { groepen: [{ doelgroepId: r.doelgroepId ?? '', naam: '', dagen, keuzes }] } };
 }
 
 export function resetDemo() {

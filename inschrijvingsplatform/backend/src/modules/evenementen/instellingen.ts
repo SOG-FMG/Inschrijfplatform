@@ -75,6 +75,10 @@ export const SCHEMA: Record<Soort, Definitie> = {
       { naam: 'inschrijving_vanaf', label: 'Inschrijven vanaf', type: 'datumtijd', hulp: 'Leeg = meteen' },
       { naam: 'inschrijving_tot', label: 'Inschrijven tot', type: 'datumtijd', hulp: 'Leeg = tot het evenement' },
       { naam: 'voorinschrijving', label: 'Voorinschrijving', type: 'jaNee', standaard: false },
+      { naam: 'doelgroepen_na_elkaar', label: 'Doelgroepen na elkaar', type: 'jaNee', standaard: false,
+        hulp: 'Het formulier loopt alle doelgroepen na elkaar af, als één inschrijving. Kan pas bij minstens twee doelgroepen.' },
+      { naam: 'doelgroepen_dubbel', label: 'Zelfde moment bij meerdere doelgroepen', type: 'jaNee', standaard: false,
+        hulp: 'Enkel bij doelgroepen na elkaar. Uit: een moment dat al bij een doelgroep gekozen is, staat bij de volgende grijs. Aan: de deelnemer mag het ook bij een tweede doelgroep kiezen en telt dan twee keer mee.' },
       { naam: 'deelnemer_type', label: 'Deelnemers', type: 'keuze', verplicht: true, standaard: 'leerling',
         opties: opties(['leerling', 'Leerlingen (met ouder als contact)'], ['volwassene', 'Volwassenen']) },
       { naam: 'leerjaar_opties', label: 'Keuzes voor leerjaar', type: 'lijst', standaard: [], hulp: 'Gescheiden door komma’s, bv. 5de leerjaar, 6de leerjaar' },
@@ -530,6 +534,7 @@ export async function wijzig(env: Env, g: Gebruiker, soort: Soort, id: string, i
   const waarden = await zetWaardenOm(env, def, invoer ?? {}, false, evenementId);
   await vulLesgeverAan(env, waarden);
   await controleerVolgt(env, id, waarden);
+  await controleerNaElkaar(env, soort, id, waarden);
   const kolommen = Object.keys(waarden);
   if (!kolommen.length) return { ok: true };
   const extra = def.gewijzigd ? `, modified_by = ?, modified_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')` : '';
@@ -678,6 +683,13 @@ export async function verwijderIcoon(env: Env, g: Gebruiker, evenementId: string
  * "Zelfde als een andere doelgroep" mag maar één stap diep en nooit naar zichzelf. Zonder die regel zou A naar
  * B en B naar A kunnen wijzen, en dan is er geen antwoord op de vraag welke momenten gelden.
  */
+/** Doelgroepen na elkaar bevragen heeft minstens twee doelgroepen nodig: met één is er niets om na elkaar te doen. */
+async function controleerNaElkaar(env: Env, soort: Soort, id: string, waarden: Record<string, unknown>) {
+  if (soort !== 'evenement' || waarden.doelgroepen_na_elkaar !== 1) return;
+  const r = await env.DB.prepare(`select count(*) as n from doelgroepen where evenement_id = ?`).bind(id).first<{ n: number }>();
+  if ((r?.n ?? 0) < 2) throw new ValidatieFout({ doelgroepen_na_elkaar: 'Maak eerst minstens twee doelgroepen aan.' });
+}
+
 async function controleerVolgt(env: Env, eigenId: string | null, waarden: Record<string, unknown>) {
   const doel = waarden.volgt_doelgroep_id;
   if (typeof doel !== 'string' || !doel) return;

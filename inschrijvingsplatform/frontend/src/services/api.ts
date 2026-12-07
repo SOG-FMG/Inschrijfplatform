@@ -19,7 +19,7 @@ export interface Api {
   registreer(slug: string, aanvraag: RegistratieAanvraag): Promise<RegistratieAntwoord>;
   haalRegistratie(token: string): Promise<RegistratieOverzicht>;
   annuleer(token: string): Promise<RegistratieOverzicht>;
-  wijzigKeuzes(token: string, sessies: string[]): Promise<RegistratieOverzicht>;
+  wijzigKeuzes(token: string, sessies: string[], reeks?: { doelgroepId: string; sessies: string[] }[]): Promise<RegistratieOverzicht>;
   meld(melding: Melding): Promise<{ referentie: string }>;
   haalUitnodiging(token: string): Promise<Voorinvulling>;
   meldAf(token: string): Promise<{ ok: true }>;
@@ -65,7 +65,7 @@ const echteApi: Api = {
   haalRegistratie: (token) =>
     call(`/api/registraties/${encodeURIComponent(token)}${new URLSearchParams(location.search).get('m') === '1' ? '?m=1' : ''}`),
   annuleer: (token) => call(`/api/registraties/${encodeURIComponent(token)}`, { method: 'DELETE' }),
-  wijzigKeuzes: (token, sessies) => call(`/api/registraties/${encodeURIComponent(token)}`, { method: 'PATCH', body: JSON.stringify({ sessies }) }),
+  wijzigKeuzes: (token, sessies, reeks) => call(`/api/registraties/${encodeURIComponent(token)}`, { method: 'PATCH', body: JSON.stringify({ sessies, reeks }) }),
   meld: (melding) => call('/api/meldingen', { method: 'POST', body: JSON.stringify(melding) }),
   haalUitnodiging: (token) => call(`/api/uitnodigingen/${encodeURIComponent(token)}`),
   meldAf: (token) => call(`/api/uitnodigingen/${encodeURIComponent(token)}/afmelden`, { method: 'POST' }),

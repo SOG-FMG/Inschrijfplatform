@@ -100,12 +100,25 @@ export function valideerRegistratie(body: any): RegistratieInvoer {
   if (dagdelen.length === 0 || dagdelen.length > 10 || !dagdelen.every(isUuid)) fouten.dagdelen = 'Kies een moment.';
   if (sessies.length > 20 || !sessies.every(isUuid)) fouten.sessies = 'Ongeldige keuze.';
 
+  let reeks: RegistratieInvoer['reeks'];
+  if (Array.isArray(body?.reeks)) {
+    const lijst = body.reeks.slice(0, 20).map((x: any) => ({
+      doelgroepId: typeof x?.doelgroepId === 'string' ? x.doelgroepId : '',
+      dagdelen: Array.isArray(x?.dagdelen) ? x.dagdelen : [],
+      sessies: Array.isArray(x?.sessies) ? x.sessies : [],
+    }));
+    const goed = lijst.every((x: any) => isUuid(x.doelgroepId) && x.dagdelen.length <= 10 && x.dagdelen.every(isUuid) && x.sessies.length <= 20 && x.sessies.every(isUuid));
+    if (!goed) fouten.reeks = 'Ongeldige keuze.';
+    else reeks = lijst;
+  }
+
   if (Object.keys(fouten).length) throw new ValidatieFout(fouten);
 
   return {
     deelnemer,
     dagdelen,
     sessies,
+    reeks,
     turnstileToken: typeof body.turnstileToken === 'string' ? body.turnstileToken : undefined,
     uitnodiging: typeof body.uitnodiging === 'string' && /^[A-Za-z0-9_-]{43}$/.test(body.uitnodiging) ? body.uitnodiging : undefined,
     website: typeof body.website === 'string' ? body.website : undefined,

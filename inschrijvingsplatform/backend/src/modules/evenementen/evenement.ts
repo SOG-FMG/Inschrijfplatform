@@ -11,6 +11,8 @@ interface EvenementRij {
   deelnemer_type: string;
   leerjaar_opties: string;
   max_dagdelen: number;
+  doelgroepen_na_elkaar: number;
+  doelgroepen_dubbel: number;
   contact_email: string | null;
   privacy_tekst: string | null;
   bewaartermijn_dagen: number;
@@ -92,6 +94,9 @@ export async function publiekEvenement(env: Env, slug: string) {
     deelnemerType: e.deelnemer_type,
     leerjaarOpties: JSON.parse(e.leerjaar_opties),
     maxDagdelen: e.max_dagdelen,
+    // Zelfde regel als bij het registreren (registratie.ts): met minder dan twee doelgroepen valt er niets na elkaar te doen.
+    doelgroepenNaElkaar: e.doelgroepen_na_elkaar === 1 && groepen.results.length >= 2,
+    doelgroepenDubbel: e.doelgroepen_dubbel === 1,
     contactEmail: e.contact_email,
     privacyTekst: e.privacy_tekst,
     bewaartermijnDagen: e.bewaartermijn_dagen,

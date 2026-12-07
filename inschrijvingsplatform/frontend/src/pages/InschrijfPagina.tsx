@@ -10,7 +10,7 @@ import { Keuzerondjes, Tekstveld } from '../components/Velden';
 import { api, isDemo } from '../services/api';
 import { zetHuisstijl, zetIcoon } from '../services/huisstijl';
 import { log } from '../services/logboek';
-import { ApiFout, type Evenement, type Keuze, type Moment, type RegistratieAntwoord, type Tijdsblok, type Voorinvulling } from '../types';
+import { ApiFout, type Doelgroep, type Evenement, type Keuze, type Moment, type RegistratieAntwoord, type Tijdsblok, type Voorinvulling } from '../types';
 
 interface Formulier {
   doelgroepId: string;
@@ -28,13 +28,21 @@ interface Formulier {
   dagdelen: string[];
   /** tijdsblokId → sessieId ('' = bewust geen keuze) */
   keuzes: Record<string, string>;
+  /** Doelgroepen na elkaar: per doelgroep de eigen momenten en keuzes (dagdelen en keuzes hierboven blijven dan leeg). */
+  reeks: Record<string, GroepKeuze>;
   privacy: boolean;
   website: string;
 }
 
+interface GroepKeuze {
+  dagdelen: string[];
+  keuzes: Record<string, string>;
+}
+const LEEG_GROEP: GroepKeuze = { dagdelen: [], keuzes: {} };
+
 const LEEG: Formulier = {
   doelgroepId: '', email: '', contactVoornaam: '', contactNaam: '', telefoon: '', voornaam: '', naam: '',
-  schoolTekst: '', leerjaar: '', functie: '', opmerkingen: '', dagdelen: [], keuzes: {}, privacy: false, website: '',
+  schoolTekst: '', leerjaar: '', functie: '', opmerkingen: '', dagdelen: [], keuzes: {}, reeks: {}, privacy: false, website: '',
 };
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -131,26 +139,54 @@ export function InschrijfPagina({ slug }: { slug: string }) {
   const doelgroep = evenement?.doelgroepen.find((g) => g.id === f.doelgroepId);
   const leerling = evenement?.deelnemerType !== 'volwassene';
 
-  /** Keuzeblokken die bij de gekozen momenten en doelgroep horen. */
-  const keuzeBlokken = useMemo(() => {
-    if (!evenement || (doelgroep && !doelgroep.sessiekeuze)) return [];
+  const naElkaar = !!evenement?.doelgroepenNaElkaar && (evenement?.doelgroepen.length ?? 0) >= 2;
+  const groepKeuze = (id: string): GroepKeuze => f.reeks[id] ?? LEEG_GROEP;
+  const zetGroep = (id: string, deel: Partial<GroepKeuze>) =>
+    setF((oud) => ({ ...oud, reeks: { ...oud.reeks, [id]: { ...(oud.reeks[id] ?? LEEG_GROEP), ...deel } } }));
+
+  /** Keuzeblokken die bij de gekozen momenten en een doelgroep horen. */
+  const keuzeBlokkenVoor = (groep: Doelgroep | undefined, doelgroepId: string, dagdelen: string[]) => {
+    if (!evenement || (groep && !groep.sessiekeuze)) return [];
     const blokken: Tijdsblok[] = [];
     for (const dag of evenement.dagen) {
       if (!dag.sessiekeuzeOpen) continue;
       for (const dd of dag.dagdelen) {
-        if (!f.dagdelen.includes(dd.id)) continue;
-        if (!voorDoelgroep(dd.doelgroepen, f.doelgroepId)) continue;
+        if (!dagdelen.includes(dd.id)) continue;
+        if (!voorDoelgroep(dd.doelgroepen, doelgroepId)) continue;
         for (const tb of dd.tijdsblokken) {
-          if (!voorDoelgroep(tb.doelgroepen, f.doelgroepId)) continue;
-          if (tb.type === 'keuze' && sessiesVoor(tb, f.doelgroepId).length > 0) blokken.push(tb);
+          if (!voorDoelgroep(tb.doelgroepen, doelgroepId)) continue;
+          if (tb.type === 'keuze' && sessiesVoor(tb, doelgroepId).length > 0) blokken.push(tb);
         }
       }
     }
     return blokken;
-  }, [evenement, doelgroep, f.dagdelen, f.doelgroepId]);
+  };
+  const keuzeBlokken = useMemo(
+    () => (naElkaar ? [] : keuzeBlokkenVoor(doelgroep, f.doelgroepId, f.dagdelen)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [evenement, doelgroep, f.dagdelen, f.doelgroepId, naElkaar],
+  );
 
-  const stappen = keuzeBlokken.length > 0 || stap < 2 ? ['Gegevens', 'Moment', 'Keuzes', 'Controleren'] : ['Gegevens', 'Moment', 'Controleren'];
-  const stapNaam = stappen[stap];
+  // De stappen. Gewoon: Gegevens, Moment, (Keuzes), Controleren. Na elkaar: Gegevens, één stap per doelgroep, Controleren.
+  const soorten: string[] = naElkaar
+    ? ['Gegevens', ...evenement!.doelgroepen.map(() => 'Doelgroep'), 'Controleren']
+    : keuzeBlokken.length > 0 || stap < 2
+      ? ['Gegevens', 'Moment', 'Keuzes', 'Controleren']
+      : ['Gegevens', 'Moment', 'Controleren'];
+  const stappen = naElkaar ? ['Gegevens', ...evenement!.doelgroepen.map((g) => g.naam), 'Controleren'] : soorten;
+  const stapNaam = soorten[stap];
+  /** De doelgroep waar de huidige stap over gaat (enkel na elkaar). */
+  const stapGroep = naElkaar && stapNaam === 'Doelgroep' ? evenement!.doelgroepen[stap - 1] : undefined;
+  /** Momenten die bij een andere doelgroep gekozen zijn; die kan je hier niet nog eens kiezen (tenzij het evenement dat toelaat). */
+  const elders = (groepId: string): Record<string, string> => {
+    if (!naElkaar || evenement?.doelgroepenDubbel) return {};
+    const uit: Record<string, string> = {};
+    for (const g of evenement!.doelgroepen) {
+      if (g.id === groepId) continue;
+      for (const dd of f.reeks[g.id]?.dagdelen ?? []) uit[dd] = g.naam;
+    }
+    return uit;
+  };
 
   // Bij een nieuwe stap: focus op de titel (schermlezers) en bovenaan beginnen
   useEffect(() => {
@@ -161,7 +197,7 @@ export function InschrijfPagina({ slug }: { slug: string }) {
 
   // Verse bezetting ophalen bij het kiezen; keuzes die intussen volzet zijn wissen
   useEffect(() => {
-    if (stapNaam !== 'Moment' && stapNaam !== 'Keuzes') return;
+    if (stapNaam !== 'Moment' && stapNaam !== 'Keuzes' && stapNaam !== 'Doelgroep') return;
     laad().then((ev) => {
       if (!ev) return;
       const vol = new Map<string, string>();
@@ -170,12 +206,15 @@ export function InschrijfPagina({ slug }: { slug: string }) {
           for (const tb of dd.tijdsblokken)
             for (const s of tb.sessies) if (s.volzet && !s.wachtlijst) vol.set(s.id, s.titel);
       setF((oud) => {
-        const weg = Object.entries(oud.keuzes).filter(([, s]) => vol.has(s));
+        const schoon = (k: Record<string, string>) => Object.fromEntries(Object.entries(k).filter(([, s]) => !vol.has(s)));
+        const weg = [oud.keuzes, ...Object.values(oud.reeks).map((r) => r.keuzes)].flatMap((k) => Object.values(k)).filter((s) => vol.has(s));
         if (!weg.length) return oud;
-        setMelding(`Intussen volzet: ${weg.map(([, s]) => vol.get(s)).join(', ')}. Maak een nieuwe keuze.`);
-        const keuzes = { ...oud.keuzes };
-        for (const [tb] of weg) delete keuzes[tb];
-        return { ...oud, keuzes };
+        setMelding(`Intussen volzet: ${[...new Set(weg)].map((s) => vol.get(s)).join(', ')}. Maak een nieuwe keuze.`);
+        return {
+          ...oud,
+          keuzes: schoon(oud.keuzes),
+          reeks: Object.fromEntries(Object.entries(oud.reeks).map(([id, r]) => [id, { ...r, keuzes: schoon(r.keuzes) }])),
+        };
       });
     });
   }, [stapNaam, laad]);
@@ -236,9 +275,18 @@ export function InschrijfPagina({ slug }: { slug: string }) {
       if (!f.naam.trim()) fo.naam = 'Vul de naam in.';
       if (!f.schoolTekst.trim()) fo.school = leerling ? 'Kies de huidige school.' : 'Vul je school of dienst in.';
       if (leerling && evenement.leerjaarOpties.length && !f.leerjaar) fo.leerjaar = 'Kies het huidige leerjaar.';
-      if (evenement.doelgroepen.length && !f.doelgroepId) fo.doelgroep = 'Maak een keuze.';
+      if (evenement.doelgroepen.length && !naElkaar && !f.doelgroepId) fo.doelgroep = 'Maak een keuze.';
     }
     if (naam === 'Moment' && f.dagdelen.length === 0) fo.dagdelen = 'Kies een moment.';
+    if (naam === 'Doelgroep' && stapGroep) {
+      const eigen = groepKeuze(stapGroep.id);
+      if (eigen.dagdelen.length === 0) fo.dagdelen = 'Kies een moment.';
+      else if (eigen.dagdelen.some((dd) => elders(stapGroep.id)[dd])) fo.dagdelen = 'Een van deze momenten koos je al bij een ander onderdeel. Kies een ander moment.';
+      for (const tb of keuzeBlokkenVoor(stapGroep, stapGroep.id, eigen.dagdelen)) {
+        const k = eigen.keuzes[tb.id];
+        if (k === undefined || (tb.verplicht && k === '')) fo[tb.id] = `Maak een keuze voor ${tb.naam.toLowerCase()}.`;
+      }
+    }
     if (naam === 'Keuzes') {
       for (const tb of keuzeBlokken) {
         const k = f.keuzes[tb.id];
@@ -264,11 +312,28 @@ export function InschrijfPagina({ slug }: { slug: string }) {
     else setStap((s) => s + 1);
   };
 
-  const gaNaar = (naam: string) => setStap(Math.max(stappen.indexOf(naam), 0));
+  // Na elkaar bestaan 'Moment' en 'Keuzes' niet apart: dan gaan we naar de stap van de doelgroep (of de eerste).
+  const gaNaar = (naam: string, doelgroepId?: string) => {
+    if (naElkaar && (naam === 'Moment' || naam === 'Keuzes')) {
+      const i = Math.max(evenement!.doelgroepen.findIndex((g) => g.id === doelgroepId), 0);
+      return setStap(i + 1);
+    }
+    setStap(Math.max(soorten.indexOf(naam), 0));
+  };
 
   const verzend = async () => {
-    const relevant = new Set(keuzeBlokken.map((t) => t.id));
-    const sessies = Object.entries(f.keuzes).filter(([tb, s]) => relevant.has(tb) && s).map(([, s]) => s);
+    const sessiesVan = (blokken: Tijdsblok[], keuzes: Record<string, string>) => {
+      const ok = new Set(blokken.map((t) => t.id));
+      return Object.entries(keuzes).filter(([tb, s]) => ok.has(tb) && s).map(([, s]) => s);
+    };
+    const reeks = naElkaar
+      ? evenement.doelgroepen.map((g) => {
+          const eigen = groepKeuze(g.id);
+          return { doelgroepId: g.id, dagdelen: eigen.dagdelen, sessies: sessiesVan(keuzeBlokkenVoor(g, g.id, eigen.dagdelen), eigen.keuzes) };
+        })
+      : undefined;
+    const sessies = reeks ? [...new Set(reeks.flatMap((x) => x.sessies))] : sessiesVan(keuzeBlokken, f.keuzes);
+    const dagdelen = reeks ? [...new Set(reeks.flatMap((x) => x.dagdelen))] : f.dagdelen;
     setBezig(true);
     try {
       const res = await api.registreer(slug, {
@@ -284,11 +349,12 @@ export function InschrijfPagina({ slug }: { slug: string }) {
           leerjaar: leerling ? f.leerjaar || undefined : undefined,
           functie: leerling ? undefined : f.functie.trim() || undefined,
           opmerkingen: f.opmerkingen.trim() || undefined,
-          doelgroepId: f.doelgroepId || undefined,
+          doelgroepId: naElkaar ? undefined : f.doelgroepId || undefined,
           privacyAkkoord: f.privacy,
         },
-        dagdelen: f.dagdelen,
+        dagdelen,
         sessies,
+        reeks,
         turnstileToken,
         uitnodiging: link.token && linkGebruiken && uitnodiging?.contact ? link.token : undefined,
         website: f.website,
@@ -304,11 +370,24 @@ export function InschrijfPagina({ slug }: { slug: string }) {
         setDubbel({ omgewisseld: fout.extra?.omgewisseld === true, mailVerstuurd: fout.extra?.mailVerstuurd === true });
       } else if (fout.code === 'SESSIE_VOLZET' || fout.code === 'ONGELDIGE_SESSIEKEUZE' || fout.code === 'ZELFDE_ONDERDEEL_DUBBEL') {
         setVolzetGemeld(fout.id);
-        if (fout.id) setF((oud) => ({ ...oud, keuzes: Object.fromEntries(Object.entries(oud.keuzes).filter(([, s]) => s !== fout.id)) }));
-        gaNaar('Keuzes');
+        const zonder = (k: Record<string, string>) => Object.fromEntries(Object.entries(k).filter(([, s]) => s !== fout.id));
+        const groep = Object.entries(f.reeks).find(([, r]) => Object.values(r.keuzes).includes(fout.id ?? ''))?.[0];
+        if (fout.id) {
+          setF((oud) => ({
+            ...oud,
+            keuzes: zonder(oud.keuzes),
+            reeks: Object.fromEntries(Object.entries(oud.reeks).map(([id, r]) => [id, { ...r, keuzes: zonder(r.keuzes) }])),
+          }));
+        }
+        gaNaar('Keuzes', groep);
       } else if (fout.code === 'DAGDEEL_VOLZET' || fout.code === 'ONGELDIG_DAGDEEL') {
-        setF((oud) => ({ ...oud, dagdelen: oud.dagdelen.filter((d) => d !== fout.id) }));
-        gaNaar('Moment');
+        const groep = Object.entries(f.reeks).find(([, r]) => r.dagdelen.includes(fout.id ?? ''))?.[0];
+        setF((oud) => ({
+          ...oud,
+          dagdelen: oud.dagdelen.filter((d) => d !== fout.id),
+          reeks: Object.fromEntries(Object.entries(oud.reeks).map(([id, r]) => [id, { ...r, dagdelen: r.dagdelen.filter((d) => d !== fout.id) }])),
+        }));
+        gaNaar('Moment', groep);
       } else if (fout.code === 'VALIDATIE' && fout.velden) {
         gaNaar('Gegevens');
         setFouten({ ...fout.velden, school: fout.velden.schoolId ?? fout.velden.schoolAndere ?? '' });
@@ -381,21 +460,27 @@ export function InschrijfPagina({ slug }: { slug: string }) {
   }
 
   const foutLijst = Object.entries(fouten).filter(([, v]) => v);
-  const gekozenMomenten: Moment[] = [];
-  const gekozenKeuzes: Keuze[] = [];
-  for (const dag of evenement.dagen)
-    for (const dd of dag.dagdelen) {
-      if (!f.dagdelen.includes(dd.id)) continue;
-      gekozenMomenten.push({ dag: dag.naam, dagdeel: dd.naam, startUur: dd.startUur, eindUur: dd.eindUur });
-      for (const tb of dd.tijdsblokken) {
-        if (!keuzeBlokken.includes(tb)) continue;
-        const s = tb.sessies.find((x) => x.id === f.keuzes[tb.id]);
-        gekozenKeuzes.push({
-          titel: s?.titel ?? 'Geen keuze', tijdsblok: tb.naam, startUur: tb.startUur, locatie: s?.locatie ?? null,
-          status: s?.volzet && s.wachtlijst ? 'wachtlijst' : 'bevestigd',
-        });
+  /** Wat een doelgroep gekozen heeft, voor het overzicht. */
+  const programmaVan = (groep: Doelgroep | undefined, doelgroepId: string, dagdelen: string[], keuzes: Record<string, string>) => {
+    const blokken = keuzeBlokkenVoor(groep, doelgroepId, dagdelen);
+    const momenten: Moment[] = [];
+    const lijst: Keuze[] = [];
+    for (const dag of evenement.dagen)
+      for (const dd of dag.dagdelen) {
+        if (!dagdelen.includes(dd.id)) continue;
+        momenten.push({ dag: dag.naam, dagdeel: dd.naam, startUur: dd.startUur, eindUur: dd.eindUur });
+        for (const tb of dd.tijdsblokken) {
+          if (!blokken.includes(tb)) continue;
+          const s = tb.sessies.find((x) => x.id === keuzes[tb.id]);
+          lijst.push({
+            titel: s?.titel ?? 'Geen keuze', tijdsblok: tb.naam, startUur: tb.startUur, locatie: s?.locatie ?? null,
+            status: s?.volzet && s.wachtlijst ? 'wachtlijst' : 'bevestigd',
+          });
+        }
       }
-    }
+    return { momenten, keuzes: lijst };
+  };
+  const gewoonProgramma = programmaVan(doelgroep, f.doelgroepId, f.dagdelen, f.keuzes);
   const schoolLabel = leerling ? 'Huidige school' : 'School of dienst';
 
   return (
@@ -444,6 +529,7 @@ export function InschrijfPagina({ slug }: { slug: string }) {
         <h2 ref={kopRef} tabIndex={-1} className="stap-titel">
           {stapNaam === 'Gegevens' && (leerling ? 'Over jou en je kind' : 'Je gegevens')}
           {stapNaam === 'Moment' && 'Kies je moment'}
+          {stapNaam === 'Doelgroep' && stapGroep && `${stapGroep.naam}: kies je moment`}
           {stapNaam === 'Keuzes' && 'Stel je programma samen'}
           {stapNaam === 'Controleren' && 'Controleer en verstuur'}
         </h2>
@@ -511,7 +597,7 @@ export function InschrijfPagina({ slug }: { slug: string }) {
                 opties={evenement.leerjaarOpties.map((o) => ({ waarde: o, label: o }))}
                 waarde={f.leerjaar} onWijzig={(v) => wijzig('leerjaar', v)} fout={fouten.leerjaar} />
             )}
-            {evenement.doelgroepen.length > 0 && (
+            {evenement.doelgroepen.length > 0 && !naElkaar && (
               <Keuzerondjes id="veld-doelgroep" legende={leerling ? 'Ik wil info en proeflesjes voor' : 'Ik schrijf me in als'}
                 naam="doelgroep" verplicht
                 opties={evenement.doelgroepen.map((g) => ({ waarde: g.id, label: g.naam, beschrijving: g.beschrijving }))}
@@ -529,6 +615,39 @@ export function InschrijfPagina({ slug }: { slug: string }) {
             toonSessiekeuzeInfo={!doelgroep || doelgroep.sessiekeuze}
             onWijzig={(d) => { wijzig('dagdelen', d); setMelding(null); }} />
         )}
+
+        {stapNaam === 'Doelgroep' && stapGroep && (() => {
+          const eigen = groepKeuze(stapGroep.id);
+          const blokken = keuzeBlokkenVoor(stapGroep, stapGroep.id, eigen.dagdelen);
+          return (
+            <>
+              {stappen.length > 2 && (
+                <p className="info">
+                  Je schrijft je in voor {evenement.doelgroepen.length} onderdelen na elkaar: {evenement.doelgroepen.map((g) => g.naam).join(', ')}.
+                  Dit is onderdeel {stap} van {evenement.doelgroepen.length}.
+                </p>
+              )}
+              {stapGroep.beschrijving && <p className="intro">{stapGroep.beschrijving}</p>}
+              <MomentKiezer evenement={evenement} gekozen={eigen.dagdelen} fout={fouten.dagdelen} doelgroepId={stapGroep.id}
+                alGekozenBij={elders(stapGroep.id)}
+                toonSessiekeuzeInfo={stapGroep.sessiekeuze}
+                onWijzig={(d) => { zetGroep(stapGroep.id, { dagdelen: d }); setMelding(null); setFouten((o) => ({ ...o, dagdelen: '' })); }} />
+              {blokken.length > 0 && (
+                <>
+                  <p className="info">Een gekozen lesje kan je maar één keer volgen. Volzette onderdelen kan je niet meer kiezen.</p>
+                  {evenement.dagen.flatMap((dag) =>
+                    dag.dagdelen.filter((dd) => eigen.dagdelen.includes(dd.id)).map((dd) => (
+                      <SessieKiezer key={dd.id} dagNaam={dag.naam} dagdeel={dd} doelgroepId={stapGroep.id}
+                        sessiekeuze={dag.sessiekeuzeOpen && stapGroep.sessiekeuze}
+                        keuzes={eigen.keuzes} fouten={fouten} volzetGemeld={volzetGemeld}
+                        onKies={(tb, s) => { zetGroep(stapGroep.id, { keuzes: { ...eigen.keuzes, [tb]: s } }); setFouten((o) => ({ ...o, [tb]: '' })); setMelding(null); }} />
+                    )),
+                  )}
+                </>
+              )}
+            </>
+          );
+        })()}
 
         {stapNaam === 'Keuzes' && (
           <>
@@ -553,12 +672,28 @@ export function InschrijfPagina({ slug }: { slug: string }) {
               <dt>{leerling ? 'Leerling' : 'Naam'}</dt><dd>{f.voornaam} {f.naam}</dd>
               <dt>{schoolLabel}</dt><dd>{f.schoolTekst}</dd>
               {f.leerjaar && <><dt>Leerjaar</dt><dd>{f.leerjaar}</dd></>}
-              {doelgroep && <><dt>Keuze</dt><dd>{doelgroep.naam}</dd></>}
+              {doelgroep && !naElkaar && <><dt>Keuze</dt><dd>{doelgroep.naam}</dd></>}
             </dl>
             <button type="button" className="link-knop" onClick={() => gaNaar('Gegevens')}>Gegevens wijzigen</button>
             <h3 className="groepstitel">Je programma</h3>
-            <Overzicht momenten={gekozenMomenten} keuzes={gekozenKeuzes} />
-            <button type="button" className="link-knop" onClick={() => gaNaar('Moment')}>Moment of keuzes wijzigen</button>
+            {naElkaar ? (
+              evenement.doelgroepen.map((g, i) => {
+                const eigen = groepKeuze(g.id);
+                const p = programmaVan(g, g.id, eigen.dagdelen, eigen.keuzes);
+                return (
+                  <div key={g.id}>
+                    <h4 className="groepstitel">{g.naam}</h4>
+                    <Overzicht momenten={p.momenten} keuzes={p.keuzes} />
+                    <button type="button" className="link-knop" onClick={() => setStap(i + 1)}>Moment of keuzes wijzigen</button>
+                  </div>
+                );
+              })
+            ) : (
+              <>
+                <Overzicht momenten={gewoonProgramma.momenten} keuzes={gewoonProgramma.keuzes} />
+                <button type="button" className="link-knop" onClick={() => gaNaar('Moment')}>Moment of keuzes wijzigen</button>
+              </>
+            )}
 
             <Tekstveld id="veld-opmerkingen" label="Opmerkingen of vragen" meerregelig
               waarde={f.opmerkingen} onWijzig={(v) => wijzig('opmerkingen', v)}

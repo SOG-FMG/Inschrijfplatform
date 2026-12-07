@@ -226,9 +226,9 @@ describe('keuzes wijzigen via de persoonlijke link', () => {
     const r = await registreer(deelnemer({ naam: 'Wissel', voornaam: 'Wout' }), [vm1.id], [sessie(k1, 'kunst').id, sessie(k2, 'wiskunde').id]);
     t = token(r);
     const o = (await api('GET', `/api/registraties/${t}`)).data;
-    expect(o.wijzigen.keuzes).toEqual({ [k1.id]: sessie(k1, 'kunst').id, [k2.id]: sessie(k2, 'wiskunde').id });
-    expect(o.wijzigen.dagen).toHaveLength(1);
-    expect(o.wijzigen.dagen[0].dagdeel.id).toBe(vm1.id);
+    expect(o.wijzigen.groepen[0].keuzes).toEqual({ [k1.id]: sessie(k1, 'kunst').id, [k2.id]: sessie(k2, 'wiskunde').id });
+    expect(o.wijzigen.groepen[0].dagen).toHaveLength(1);
+    expect(o.wijzigen.groepen[0].dagen[0].dagdeel.id).toBe(vm1.id);
   });
 
   test('ander lesje kiezen: oude plaats komt vrij, nieuwe wordt bezet, ongewijzigd blok blijft', async () => {
@@ -883,6 +883,90 @@ describe('instellingen van een evenement', () => {
     // Opruimen voor de volgende tests.
     for (const g of [a, b]) expect((await zet(g.doelgroep_id, { momenten_modus: 'alle', volgt_doelgroep_id: null })).status).toBe(200);
     await api('PATCH', `/api/beheer/instellingen/doelgroep/${b.doelgroep_id}/momenten`, { dagdelen: [], tijdsblokken: [] });
+  });
+
+  test('doelgroepen na elkaar: één inschrijving met per doelgroep eigen momenten', async () => {
+    const zetEv = (waarden: any) => api('PATCH', `/api/beheer/instellingen/evenement/${evId}`, { waarden });
+    const zetGroep = (id: string, waarden: any) => api('PATCH', `/api/beheer/instellingen/doelgroep/${id}`, { waarden });
+    const reeks = (a: string[], b: string[]) => [
+      { doelgroepId: groepA.id, dagdelen: a, sessies: [] },
+      { doelgroepId: groepB.id, dagdelen: b, sessies: [] },
+    ];
+    const naElkaar = (d: object, r: any[]) =>
+      api('POST', `/api/evenementen/${SLUG}/registraties`, { deelnemer: d, dagdelen: [...new Set(r.flatMap((x) => x.dagdelen))], sessies: [], reeks: r });
+    const zonderGroep = () => {
+      const { doelgroepId: _weg, ...rest } = deelnemer();
+      return rest;
+    };
+
+    // A krijgt enkel de voormiddag, B enkel de namiddag.
+    expect((await zetGroep(groepA.id, { momenten_modus: 'eigen' })).status).toBe(200);
+    expect((await zetGroep(groepB.id, { momenten_modus: 'eigen' })).status).toBe(200);
+    await api('PATCH', `/api/beheer/instellingen/doelgroep/${groepA.id}/momenten`, { dagdelen: [vm1.id], tijdsblokken: [] });
+    await api('PATCH', `/api/beheer/instellingen/doelgroep/${groepB.id}/momenten`, { dagdelen: [nm1.id], tijdsblokken: [] });
+
+    // Uit (standaard): het formulier vraagt om één doelgroep; de reeks wordt genegeerd.
+    expect((await api('GET', `/api/evenementen/${SLUG}`)).data.doelgroepenNaElkaar).toBe(false);
+
+    // Aanzetten kan met twee doelgroepen.
+    expect((await zetEv({ doelgroepen_na_elkaar: true })).status).toBe(200);
+    expect((await api('GET', `/api/evenementen/${SLUG}`)).data.doelgroepenNaElkaar).toBe(true);
+
+    // Elke doelgroep houdt zich aan haar eigen momenten.
+    expect((await naElkaar(zonderGroep(), reeks([nm1.id], [vm1.id]))).data.fout).toBe('ONGELDIG_DAGDEEL');
+    // Geen reeks, of een doelgroep die ontbreekt of dubbel staat, wordt geweigerd.
+    expect((await registreer(zonderGroep(), [vm1.id], [])).data.fout).toBe('ONGELDIGE_DOELGROEP');
+    expect((await naElkaar(zonderGroep(), reeks([vm1.id], [nm1.id]).slice(0, 1))).data.fout).toBe('ONGELDIGE_DOELGROEP');
+    expect((await naElkaar(zonderGroep(), [reeks([vm1.id], [])[0], reeks([vm1.id], [])[0]])).data.fout).toBe('ONGELDIGE_DOELGROEP');
+    // Een doelgroep zonder moment geldt niet als ingeschreven.
+    expect((await naElkaar(zonderGroep(), reeks([vm1.id], []))).data.fout).toBe('ONGELDIG_AANTAL_DAGDELEN');
+
+    // Goed: één deelnemer, beide momenten, de eerste doelgroep als doelgroep.
+    const ok = await naElkaar(zonderGroep(), reeks([vm1.id], [nm1.id]));
+    expect(ok.status).toBe(201);
+    expect(ok.data.momenten).toHaveLength(2);
+    const dn = (await een<{ deelnemer_id: string; doelgroep_id: string }>(`select deelnemer_id, doelgroep_id from deelnemers order by created_at desc limit 1`))!;
+    expect(dn.doelgroep_id).toBe(groepA.id);
+    expect((await een<{ n: number }>(`select count(*) as n from inschrijvingen where deelnemer_id = ?`, dn.deelnemer_id))!.n).toBe(2);
+
+    // Lesjes wijzigen via de link werkt per doelgroep. Groep A kiest lesjes in de voormiddag, groep B enkel een moment.
+    const kiezen = await naElkaar(zonderGroep(), [
+      { doelgroepId: groepA.id, dagdelen: [vm1.id], sessies: [sessie(k1, 'nederlands').id, sessie(k2, 'kunst').id] },
+      { doelgroepId: groepB.id, dagdelen: [nm1.id], sessies: [] },
+    ]);
+    expect(kiezen.status).toBe(201);
+    const t = token(kiezen);
+    const dnId = (await een<{ deelnemer_id: string }>(`select deelnemer_id from deelnemers order by created_at desc limit 1`))!.deelnemer_id;
+    expect(await een(`select count(*) as n from inschrijvingen where deelnemer_id = ? and doelgroep_id = ?`, dnId, groepA.id)).toMatchObject({ n: 3 });
+    expect(await een(`select count(*) as n from inschrijvingen where deelnemer_id = ? and doelgroep_id = ?`, dnId, groepB.id)).toMatchObject({ n: 1 });
+    const pers = (await api('GET', `/api/registraties/${t}`)).data;
+    expect(pers.wijzigen.groepen.map((g: any) => g.doelgroepId).sort()).toEqual([groepA.id, groepB.id].sort());
+    const wijzigReeks = (r: any[]) => api('PATCH', `/api/registraties/${t}`, { sessies: r.flatMap((x) => x.sessies), reeks: r });
+    expect((await wijzigReeks([{ doelgroepId: groepA.id, sessies: [sessie(k1, 'infomoment').id, sessie(k2, 'kunst').id] }])).status).toBe(200);
+    expect((await een<{ n: number }>(`select count(*) as n from inschrijvingen where deelnemer_id = ? and status <> 'geannuleerd' and doelgroep_id = ?`, dnId, groepA.id))!.n).toBe(3);
+    expect((await een<{ n: number }>(`select count(*) as n from inschrijvingen where deelnemer_id = ? and status <> 'geannuleerd' and doelgroep_id = ?`, dnId, groepB.id))!.n).toBe(1);
+    // Een doelgroep die niet bij deze inschrijving hoort, of een lesje van een moment van een andere doelgroep, wordt geweigerd.
+    expect((await wijzigReeks([{ doelgroepId: groepB.id, sessies: [sessie(k1, 'infomoment').id] }])).data.fout).toBe('ONGELDIGE_SESSIEKEUZE');
+
+    // Hetzelfde moment bij twee doelgroepen: standaard niet, met de instelling wel.
+    for (const g of [groepA, groepB]) await zetGroep(g.id, { momenten_modus: 'alle' });
+    expect((await naElkaar(zonderGroep(), reeks([vm1.id], [vm1.id]))).data.fout).toBe('ZELFDE_MOMENT_DUBBEL');
+    expect((await zetEv({ doelgroepen_dubbel: true })).status).toBe(200);
+    const tweemaal = await naElkaar(zonderGroep(), reeks([vm1.id], [vm1.id]));
+    expect(tweemaal.status).toBe(201);
+    const dubbelId = (await een<{ deelnemer_id: string }>(`select deelnemer_id from deelnemers order by created_at desc limit 1`))!.deelnemer_id;
+    expect((await een<{ n: number }>(`select count(*) as n from inschrijvingen where deelnemer_id = ? and dagdeel_id = ?`, dubbelId, vm1.id))!.n).toBe(2);
+    expect((await zetEv({ doelgroepen_dubbel: false })).status).toBe(200);
+
+    // Uitzetten, en niet aanzetten met één doelgroep: de reeks telt dan niet meer.
+    expect((await zetEv({ doelgroepen_na_elkaar: false })).status).toBe(200);
+    expect((await registreer(deelnemer(), [vm1.id], [])).status).toBe(201);
+
+    // Opruimen voor de volgende tests.
+    for (const g of [groepA, groepB]) {
+      expect((await zetGroep(g.id, { momenten_modus: 'alle' })).status).toBe(200);
+      await api('PATCH', `/api/beheer/instellingen/doelgroep/${g.id}/momenten`, { dagdelen: [], tijdsblokken: [] });
+    }
   });
 
   test('een verborgen tijdsblok verdwijnt uit het formulier, en komt terug als je het weer aanzet', async () => {

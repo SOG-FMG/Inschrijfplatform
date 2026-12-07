@@ -33,20 +33,37 @@ export class DubbeleInschrijving extends DbFout {
 }
 export async function registreer(env: Env, slug: string, invoer: RegistratieInvoer, tokenHash: string, checkinToken: string): Promise<RegistratieResultaat> {
   const db = env.DB;
-  const { deelnemer: d, dagdelen, sessies } = invoer;
+  const { deelnemer: d } = invoer;
 
   const e = await db
     .prepare(
-      `select evenement_id, titel, contact_email, inschrijving_vanaf, inschrijving_tot, max_dagdelen, deelnemer_type
+      `select evenement_id, titel, contact_email, inschrijving_vanaf, inschrijving_tot, max_dagdelen, deelnemer_type, doelgroepen_na_elkaar, doelgroepen_dubbel
        from evenementen where slug = ? and status = 'gepubliceerd'`,
     )
     .bind(slug)
-    .first<{ evenement_id: string; titel: string; contact_email: string | null; inschrijving_vanaf: string | null; inschrijving_tot: string | null; max_dagdelen: number; deelnemer_type: string }>();
+    .first<{ evenement_id: string; titel: string; contact_email: string | null; inschrijving_vanaf: string | null; inschrijving_tot: string | null; max_dagdelen: number; deelnemer_type: string; doelgroepen_na_elkaar: number; doelgroepen_dubbel: number }>();
   if (!e) throw new DbFout('EVENEMENT_NIET_GEVONDEN');
   const nu = Date.now();
   if (!binnen(nu, e.inschrijving_vanaf, e.inschrijving_tot)) throw new DbFout('INSCHRIJVING_GESLOTEN');
-  if (new Set(dagdelen).size !== dagdelen.length || dagdelen.length > e.max_dagdelen) throw new DbFout('ONGELDIG_AANTAL_DAGDELEN');
-  if (new Set(sessies).size !== sessies.length) throw new DbFout('ONGELDIGE_SESSIEKEUZE');
+
+  // Een deel is wat één doelgroep kiest. Gewoon: één deel (de gekozen doelgroep). Na elkaar: één deel per doelgroep van
+  // het evenement, in de volgorde van het formulier. Valt het aantal doelgroepen onder twee, dan geldt de gewone stroom,
+  // net als op het formulier (publiekEvenement).
+  const groepAantal = (await db.prepare(`select count(*) as n from doelgroepen where evenement_id = ?`).bind(e.evenement_id).first<{ n: number }>())?.n ?? 0;
+  const naElkaar = e.doelgroepen_na_elkaar === 1 && groepAantal >= 2;
+  const delen = naElkaar ? (invoer.reeks ?? []) : [{ doelgroepId: d.doelgroepId, dagdelen: invoer.dagdelen, sessies: invoer.sessies }];
+  if (naElkaar && (delen.length !== groepAantal || new Set(delen.map((x) => x.doelgroepId)).size !== groepAantal)) throw new DbFout('ONGELDIGE_DOELGROEP');
+  for (const deel of delen) {
+    if (new Set(deel.dagdelen).size !== deel.dagdelen.length || deel.dagdelen.length === 0 || deel.dagdelen.length > e.max_dagdelen) throw new DbFout('ONGELDIG_AANTAL_DAGDELEN');
+    if (new Set(deel.sessies).size !== deel.sessies.length) throw new DbFout('ONGELDIGE_SESSIEKEUZE');
+  }
+  // Optelsom voor het opzoeken en invoegen; elke keuze wordt hieronder nog per deel gecontroleerd.
+  const dagdelen = [...new Set(delen.flatMap((x) => x.dagdelen))];
+  const sessies = [...new Set(delen.flatMap((x) => x.sessies))];
+  // Hetzelfde moment of lesje bij twee doelgroepen mag enkel als het evenement dat toelaat (doelgroepen_dubbel).
+  const dubbel = e.doelgroepen_dubbel === 1;
+  if (!dubbel && delen.flatMap((x) => x.dagdelen).length !== dagdelen.length) throw new DbFout('ZELFDE_MOMENT_DUBBEL');
+  if (!dubbel && delen.flatMap((x) => x.sessies).length !== sessies.length) throw new DbFout('ONGELDIGE_SESSIEKEUZE');
 
   const eid = e.evenement_id;
   const [groepenR, dagdelenR, sessiesR, verplichtR, schoolR] = await db.batch<any>([
@@ -79,11 +96,7 @@ export async function registreer(env: Env, slug: string, invoer: RegistratieInvo
     db.prepare(`select count(*) as n from scholen where school_id = ?`).bind(d.schoolId ?? ''),
   ]);
 
-  // Doelgroep (verplicht zodra het evenement doelgroepen heeft)
   const groepen = groepenR.results as { doelgroep_id: string; sessiekeuze: number }[];
-  const groep = groepen.find((g) => g.doelgroep_id === d.doelgroepId);
-  if (groepen.length && !groep) throw new DbFout('ONGELDIGE_DOELGROEP');
-  if (groep && !groep.sessiekeuze && sessies.length) throw new DbFout('GEEN_SESSIEKEUZE_VOOR_DOELGROEP');
   if (d.schoolId && schoolR.results[0].n === 0) throw new DbFout('ONGELDIGE_GEGEVENS');
 
   // Dagdelen. Een doelgroep kan eigen momenten hebben (doelgroepmomenten.ts): wat niet voor haar bedoeld is,
@@ -91,34 +104,50 @@ export async function registreer(env: Env, slug: string, invoer: RegistratieInvo
   const bereik = await bereikPerDoelgroep(env, eid);
   const gekozenDagdelen = dagdelenR.results as { dagdeel_id: string; naam: string; start_uur: string; eind_uur: string; dag: string; sessiekeuze_tot: string | null }[];
   if (gekozenDagdelen.length !== dagdelen.length) throw new DbFout('ONGELDIG_DAGDEEL');
-  if (gekozenDagdelen.some((dd) => !magDoelgroep(bereik, groep?.doelgroep_id, 'dagdelen', dd.dagdeel_id))) throw new DbFout('ONGELDIG_DAGDEEL');
   const keuzeOpen = new Map(gekozenDagdelen.map((dd) => [dd.dagdeel_id, dd.sessiekeuze_tot == null || nu <= Date.parse(dd.sessiekeuze_tot)]));
-
-  // Sessies: geldig, binnen de gekozen dagdelen, juiste doelgroep, keuze nog open
   const gekozen = sessiesR.results as any[];
-  const geldig = gekozen.filter(
-    (s) =>
-      s.type === 'keuze' &&
-      s.status === 'open' &&
-      s.zichtbaar === 1 &&
-      s.blok_zichtbaar === 1 &&
-      keuzeOpen.get(s.dagdeel_id) === true &&
-      magDoelgroep(bereik, groep?.doelgroep_id, 'tijdsblokken', s.tijdsblok_id) &&
-      (s.doelgroep_id == null || s.doelgroep_id === groep?.doelgroep_id),
-  );
-  if (geldig.length !== sessies.length) throw new DbFout('ONGELDIGE_SESSIEKEUZE');
-  if (new Set(gekozen.map((s) => s.tijdsblok_id)).size !== gekozen.length) throw new DbFout('MEERDERE_SESSIES_IN_TIJDSBLOK');
-  const codes = gekozen.filter((s) => s.uniek_per_deelnemer === 1 && s.code != null).map((s) => s.code);
-  if (new Set(codes).size !== codes.length) throw new DbFout('ZELFDE_ONDERDEEL_DUBBEL');
-  if (!groep || groep.sessiekeuze) {
-    const ontbreekt = (verplichtR.results as { tijdsblok_id: string; dagdeel_id: string }[]).some(
-      (t) =>
-        keuzeOpen.get(t.dagdeel_id) &&
-        // Een verplicht tijdsblok dat deze doelgroep niet te zien krijgt, kan ze ook niet kiezen.
-        magDoelgroep(bereik, groep?.doelgroep_id, 'tijdsblokken', t.tijdsblok_id) &&
-        !gekozen.some((s) => s.tijdsblok_id === t.tijdsblok_id),
+
+  // Elk deel apart: doelgroep (verplicht zodra het evenement doelgroepen heeft), moment, sessies en verplichte blokken.
+  for (const deel of delen) {
+    const groep = groepen.find((g) => g.doelgroep_id === deel.doelgroepId);
+    if (groepen.length && !groep) throw new DbFout('ONGELDIGE_DOELGROEP');
+    if (groep && !groep.sessiekeuze && deel.sessies.length) throw new DbFout('GEEN_SESSIEKEUZE_VOOR_DOELGROEP');
+    if (deel.dagdelen.some((id) => !magDoelgroep(bereik, groep?.doelgroep_id, 'dagdelen', id))) throw new DbFout('ONGELDIG_DAGDEEL');
+
+    // Sessies: geldig, binnen de gekozen dagdelen, juiste doelgroep, keuze nog open
+    const eigen = gekozen.filter((s) => deel.sessies.includes(s.sessie_id));
+    const geldig = eigen.filter(
+      (s) =>
+        s.type === 'keuze' &&
+        s.status === 'open' &&
+        s.zichtbaar === 1 &&
+        s.blok_zichtbaar === 1 &&
+        deel.dagdelen.includes(s.dagdeel_id) &&
+        keuzeOpen.get(s.dagdeel_id) === true &&
+        magDoelgroep(bereik, groep?.doelgroep_id, 'tijdsblokken', s.tijdsblok_id) &&
+        (s.doelgroep_id == null || s.doelgroep_id === groep?.doelgroep_id),
     );
-    if (ontbreekt) throw new DbFout('VERPLICHT_TIJDSBLOK_ONTBREEKT');
+    if (geldig.length !== deel.sessies.length) throw new DbFout('ONGELDIGE_SESSIEKEUZE');
+    if (new Set(eigen.map((s) => s.tijdsblok_id)).size !== eigen.length) throw new DbFout('MEERDERE_SESSIES_IN_TIJDSBLOK');
+    const eigenCodes = eigen.filter((s) => s.uniek_per_deelnemer === 1 && s.code != null).map((s) => s.code);
+    if (new Set(eigenCodes).size !== eigenCodes.length) throw new DbFout('ZELFDE_ONDERDEEL_DUBBEL');
+    if (!groep || groep.sessiekeuze) {
+      const ontbreekt = (verplichtR.results as { tijdsblok_id: string; dagdeel_id: string }[]).some(
+        (t) =>
+          deel.dagdelen.includes(t.dagdeel_id) &&
+          keuzeOpen.get(t.dagdeel_id) &&
+          // Een verplicht tijdsblok dat deze doelgroep niet te zien krijgt, kan ze ook niet kiezen.
+          magDoelgroep(bereik, groep?.doelgroep_id, 'tijdsblokken', t.tijdsblok_id) &&
+          !eigen.some((s) => s.tijdsblok_id === t.tijdsblok_id),
+      );
+      if (ontbreekt) throw new DbFout('VERPLICHT_TIJDSBLOK_ONTBREEKT');
+    }
+  }
+  // Over alle delen heen: één lesje per tijdsblok, en een lesje met een code maar één keer (tenzij dubbel mag).
+  if (!dubbel) {
+    if (new Set(gekozen.map((s) => s.tijdsblok_id)).size !== gekozen.length) throw new DbFout('MEERDERE_SESSIES_IN_TIJDSBLOK');
+    const codes = gekozen.filter((s) => s.uniek_per_deelnemer === 1 && s.code != null).map((s) => s.code);
+    if (new Set(codes).size !== codes.length) throw new DbFout('ZELFDE_ONDERDEEL_DUBBEL');
   }
 
   // Contact en persoon (kern): via de uitnodiging, of herkend aan e-mailadres en naam.
@@ -158,6 +187,12 @@ export async function registreer(env: Env, slug: string, invoer: RegistratieInvo
     throw new DubbeleInschrijving(alIngeschreven.deelnemer_id, alIngeschreven.dubbel_hash !== dubbelHash);
   }
 
+  // Elke inschrijving krijgt de doelgroep van haar deel mee.
+  const dagdeelRijen = delen.flatMap((deel) => deel.dagdelen.map((dagdeelId) => ({ dagdeelId, doelgroepId: deel.doelgroepId || null })));
+  const sessieRijen = delen.flatMap((deel) =>
+    deel.sessies.map((sid) => ({ s: gekozen.find((x) => x.sessie_id === sid)!, doelgroepId: deel.doelgroepId || null })),
+  );
+
   const stmts = [
     db
       .prepare(
@@ -166,27 +201,27 @@ export async function registreer(env: Env, slug: string, invoer: RegistratieInvo
            email_hash, dubbel_hash, school_id, gemeente, leerjaar, privacy_akkoord_op, beheer_token_hash, contact_id, persoon_id, checkin_token, checkin_gemaild_op)
          values (${plaatshouders(23)})`,
       )
-      .bind(deelnemerId, eid, groep?.doelgroep_id ?? null, ...enc, d.schoolId ?? null, d.gemeente ?? null, d.leerjaar ?? null,
+      .bind(deelnemerId, eid, delen[0]?.doelgroepId || null, ...enc, d.schoolId ?? null, d.gemeente ?? null, d.leerjaar ?? null,
         new Date(nu).toISOString(), tokenHash, koppeling.contactId, koppeling.persoonId, checkinToken, new Date(nu).toISOString()),
-    ...dagdelen.map((id) =>
+    ...dagdeelRijen.map((r) =>
       db
         .prepare(
-          `insert into inschrijvingen (inschrijving_id, deelnemer_id, evenement_id, dag_id, dagdeel_id, status)
-           select ?1, ?2, ?3, dd.dag_id, dd.dagdeel_id, ${STATUS_DAGDEEL}
+          `insert into inschrijvingen (inschrijving_id, deelnemer_id, evenement_id, dag_id, dagdeel_id, status, doelgroep_id)
+           select ?1, ?2, ?3, dd.dag_id, dd.dagdeel_id, ${STATUS_DAGDEEL}, ?5
            from dagdelen dd where dd.dagdeel_id = ?4`,
         )
-        .bind(crypto.randomUUID(), deelnemerId, eid, id),
+        .bind(crypto.randomUUID(), deelnemerId, eid, r.dagdeelId, r.doelgroepId),
     ),
-    ...gekozen.map((s) =>
+    ...sessieRijen.map((r) =>
       db
         .prepare(
-          `insert into inschrijvingen (inschrijving_id, deelnemer_id, evenement_id, dag_id, dagdeel_id, tijdsblok_id, sessie_id, status)
-           select ?1, ?2, ?3, dd.dag_id, dd.dagdeel_id, s.tijdsblok_id, s.sessie_id, ${STATUS_SESSIE}
+          `insert into inschrijvingen (inschrijving_id, deelnemer_id, evenement_id, dag_id, dagdeel_id, tijdsblok_id, sessie_id, status, doelgroep_id)
+           select ?1, ?2, ?3, dd.dag_id, dd.dagdeel_id, s.tijdsblok_id, s.sessie_id, ${STATUS_SESSIE}, ?5
            from sessies s join tijdsblokken t on t.tijdsblok_id = s.tijdsblok_id join dagdelen dd on dd.dagdeel_id = t.dagdeel_id
            where s.sessie_id = ?4
            returning status`,
         )
-        .bind(crypto.randomUUID(), deelnemerId, eid, s.sessie_id),
+        .bind(crypto.randomUUID(), deelnemerId, eid, r.s.sessie_id, r.doelgroepId),
     ),
     // Als laatste, zodat de resultaten van de sessies (hierboven) op hun plaats blijven.
     ...(uitnodiging ? [markeerGebruiktStmt(env, uitnodiging.uitnodigingId, deelnemerId)] : []),
@@ -202,11 +237,11 @@ export async function registreer(env: Env, slug: string, invoer: RegistratieInvo
     throw fout;
   }
 
-  const statussen = resultaten.slice(1 + dagdelen.length, 1 + dagdelen.length + gekozen.length).map((r) => (r.results[0] as { status: string }).status);
+  const statussen = resultaten.slice(1 + dagdeelRijen.length, 1 + dagdeelRijen.length + sessieRijen.length).map((r) => (r.results[0] as { status: string }).status);
   const momenten: Moment[] = gekozenDagdelen.map((dd) => ({
     dagdeelId: dd.dagdeel_id, dag: dd.dag, dagdeel: dd.naam, startUur: dd.start_uur, eindUur: dd.eind_uur,
   }));
-  const keuzes: Keuze[] = gekozen.map((s, i) => ({
+  const keuzes: Keuze[] = sessieRijen.map(({ s }, i) => ({
     sessieId: s.sessie_id, titel: s.titel, tijdsblok: s.tijdsblok, startUur: s.start_uur, locatie: s.locatie, status: statussen[i],
   }));
   return { deelnemerId, referentie: referentie(deelnemerId), evenement: e.titel, contactEmail: e.contact_email, momenten, keuzes };
@@ -257,7 +292,7 @@ export async function registratieViaToken(env: Env, tokenHash: string) {
   const dn = await db
     .prepare(
       `select dn.deelnemer_id, dn.status, dn.naam_enc, dn.voornaam_enc, dn.doelgroep_id, e.titel, e.slug, e.contact_email,
-              e.status as evenement_status, e.inschrijving_vanaf, e.inschrijving_tot, coalesce(gr.sessiekeuze, 1) as sessiekeuze
+              e.status as evenement_status, e.inschrijving_vanaf, e.inschrijving_tot, e.doelgroepen_na_elkaar, coalesce(gr.sessiekeuze, 1) as sessiekeuze
        from deelnemers dn join evenementen e on e.evenement_id = dn.evenement_id
        left join doelgroepen gr on gr.doelgroep_id = dn.doelgroep_id
        where dn.beheer_token_hash = ? and dn.geanonimiseerd_op is null`,
@@ -266,14 +301,14 @@ export async function registratieViaToken(env: Env, tokenHash: string) {
     .first<{
       deelnemer_id: string; status: 'actief' | 'geannuleerd'; naam_enc: string; voornaam_enc: string; doelgroep_id: string | null;
       titel: string; slug: string; contact_email: string | null;
-      evenement_status: string; inschrijving_vanaf: string | null; inschrijving_tot: string | null; sessiekeuze: number;
+      evenement_status: string; inschrijving_vanaf: string | null; inschrijving_tot: string | null; doelgroepen_na_elkaar: number; sessiekeuze: number;
     }>();
   if (!dn) return null;
 
   const [momenten, keuzes, voorbij] = await db.batch<any>([
     db
       .prepare(
-        `select dd.dagdeel_id as dagdeelId, i.dag_id as dagId, d.naam as dag, dd.naam as dagdeel, dd.start_uur as startUur, dd.eind_uur as eindUur, i.status
+        `select dd.dagdeel_id as dagdeelId, i.dag_id as dagId, d.naam as dag, dd.naam as dagdeel, dd.start_uur as startUur, dd.eind_uur as eindUur, i.status, i.doelgroep_id as doelgroepId
          from inschrijvingen i join dagdelen dd on dd.dagdeel_id = i.dagdeel_id join evenement_dagen d on d.dag_id = i.dag_id
          where i.deelnemer_id = ? and i.sessie_id is null
          order by d.datum, dd.start_uur`,
@@ -282,7 +317,7 @@ export async function registratieViaToken(env: Env, tokenHash: string) {
     db
       .prepare(
         `select s.sessie_id as sessieId, i.tijdsblok_id as tijdsblokId, s.titel, t.naam as tijdsblok, t.start_uur as startUur,
-                l.naam as locatie, i.status
+                l.naam as locatie, i.status, i.doelgroep_id as doelgroepId
          from inschrijvingen i join sessies s on s.sessie_id = i.sessie_id join tijdsblokken t on t.tijdsblok_id = i.tijdsblok_id
          left join locaties l on l.locatie_id = s.locatie_id
          where i.deelnemer_id = ?
@@ -297,8 +332,8 @@ export async function registratieViaToken(env: Env, tokenHash: string) {
   // Een gewijzigde keuze laat een geannuleerde rij achter: toon enkel de huidige (tenzij alles geannuleerd is).
   const zichtbareKeuzes = dn.status === 'geannuleerd' ? alleKeuzes : alleKeuzes.filter((k) => k.status !== 'geannuleerd');
   const wijzigen =
-    actief && dn.sessiekeuze === 1 && dn.evenement_status === 'gepubliceerd' && binnen(Date.now(), dn.inschrijving_vanaf, dn.inschrijving_tot)
-      ? await keuzeOpties(env, dn.slug, momenten.results as Moment[], zichtbareKeuzes, dn.doelgroep_id)
+    actief && dn.evenement_status === 'gepubliceerd' && binnen(Date.now(), dn.inschrijving_vanaf, dn.inschrijving_tot)
+      ? await keuzeOpties(env, dn.slug, momenten.results as MetGroep<Moment>[], zichtbareKeuzes, dn.doelgroep_id)
       : null;
 
   return {
@@ -316,130 +351,177 @@ export async function registratieViaToken(env: Env, tokenHash: string) {
   };
 }
 
+type MetGroep<T> = T & { doelgroepId?: string | null };
+
 /**
- * Wat de inschrijver nog kan kiezen: de eigen dagdelen (zoals op het formulier, met vrije plaatsen)
- * en de huidige keuze per tijdsblok. Null als er niets (meer) te kiezen valt.
+ * Wat de inschrijver nog kan kiezen, per doelgroep: de eigen dagdelen (zoals op het formulier, met vrije plaatsen)
+ * en de huidige keuze per tijdsblok. Bij één doelgroep is dat één groep; bij doelgroepen na elkaar één per doelgroep.
+ * Null als er niets (meer) te kiezen valt. Een inschrijving zonder doelgroep (van vóór dit bestond) hoort bij de doelgroep van de deelnemer.
  */
-async function keuzeOpties(env: Env, slug: string, momenten: Moment[], keuzes: (Keuze & { tijdsblokId: string })[], doelgroepId: string | null) {
+async function keuzeOpties(env: Env, slug: string, momenten: MetGroep<Moment>[], keuzes: MetGroep<Keuze & { tijdsblokId: string }>[], primair: string | null) {
   const ev = await publiekEvenement(env, slug);
   if (!ev) return null;
-  const eigen = new Set(momenten.filter((m) => m.status !== 'geannuleerd').map((m) => m.dagdeelId));
-  const dagen = ev.dagen
-    .filter((d) => d.sessiekeuzeOpen)
-    .flatMap((d) => d.dagdelen.filter((dd) => eigen.has(dd.id)).map((dagdeel) => ({ dagNaam: d.naam, dagdeel })))
-    .filter((x) => x.dagdeel.tijdsblokken.some((t) => t.type === 'keuze'));
-  if (!dagen.length) return null;
-  const huidig: Record<string, string> = {};
-  for (const x of dagen) for (const t of x.dagdeel.tijdsblokken) if (t.type === 'keuze') huidig[t.id] = '';
-  for (const k of keuzes) if (k.tijdsblokId in huidig) huidig[k.tijdsblokId] = k.sessieId!;
-  return { doelgroepId: doelgroepId ?? '', dagen, keuzes: huidig };
+  const groepVan = (x: { doelgroepId?: string | null }) => x.doelgroepId ?? primair ?? '';
+  const actief = momenten.filter((m) => m.status !== 'geannuleerd');
+  const groepen = [...new Set(actief.map(groepVan))]
+    .map((gid) => {
+      const doelgroep = ev.doelgroepen.find((g) => g.id === gid);
+      if (doelgroep && !doelgroep.sessiekeuze) return null;
+      const eigen = new Set(actief.filter((m) => groepVan(m) === gid).map((m) => m.dagdeelId));
+      const dagen = ev.dagen
+        .filter((d) => d.sessiekeuzeOpen)
+        .flatMap((d) => d.dagdelen.filter((dd) => eigen.has(dd.id)).map((dagdeel) => ({ dagNaam: d.naam, dagdeel })))
+        .filter((x) => x.dagdeel.tijdsblokken.some((t) => t.type === 'keuze'));
+      if (!dagen.length) return null;
+      const huidig: Record<string, string> = {};
+      for (const x of dagen) for (const t of x.dagdeel.tijdsblokken) if (t.type === 'keuze') huidig[t.id] = '';
+      for (const k of keuzes) if (groepVan(k) === gid && k.tijdsblokId in huidig) huidig[k.tijdsblokId] = k.sessieId!;
+      return { doelgroepId: gid, naam: doelgroep?.naam ?? '', dagen, keuzes: huidig };
+    })
+    .filter((g): g is NonNullable<typeof g> => g !== null);
+  return groepen.length ? { groepen } : null;
 }
 
 /**
  * Lesjes wijzigen via de persoonlijke link. Enkel blokken waarin iets verandert worden aangeraakt:
  * de oude keuze wordt geannuleerd (en de wachtlijst schuift door), de nieuwe ingevoegd met dezelfde
- * capaciteitscontrole als bij inschrijven, alles in één batch. `sessies` = de gewenste keuzes in de
- * dagdelen waar kiezen nog open is; keuzes in andere dagdelen blijven ongewijzigd.
+ * capaciteitscontrole als bij inschrijven, alles in één batch. De gewenste keuzes komen per doelgroep (`reeks`);
+ * zonder reeks gaat alles over de doelgroep van de deelnemer. Per doelgroep telt: de gewenste keuzes in de dagdelen
+ * van die doelgroep waar kiezen nog open is; keuzes in andere dagdelen of van andere doelgroepen blijven ongewijzigd.
  */
-export async function wijzigKeuzesViaToken(env: Env, tokenHash: string, sessies: string[]) {
+export async function wijzigKeuzesViaToken(env: Env, tokenHash: string, sessies: string[], reeks?: { doelgroepId: string; sessies: string[] }[]) {
   const db = env.DB;
   const dn = await db
     .prepare(
       `select dn.deelnemer_id, dn.doelgroep_id, dn.evenement_id, e.status as evenement_status, e.inschrijving_vanaf, e.inschrijving_tot,
-              coalesce(gr.sessiekeuze, 1) as sessiekeuze
+              e.doelgroepen_dubbel
        from deelnemers dn join evenementen e on e.evenement_id = dn.evenement_id
-       left join doelgroepen gr on gr.doelgroep_id = dn.doelgroep_id
        where dn.beheer_token_hash = ? and dn.status = 'actief' and dn.geanonimiseerd_op is null`,
     )
     .bind(tokenHash)
-    .first<{ deelnemer_id: string; doelgroep_id: string | null; evenement_id: string; evenement_status: string; inschrijving_vanaf: string | null; inschrijving_tot: string | null; sessiekeuze: number }>();
+    .first<{ deelnemer_id: string; doelgroep_id: string | null; evenement_id: string; evenement_status: string; inschrijving_vanaf: string | null; inschrijving_tot: string | null; doelgroepen_dubbel: number }>();
   if (!dn) throw new DbFout('REGISTRATIE_NIET_GEVONDEN');
   const id = dn.deelnemer_id;
   const nu = Date.now();
-  if (dn.evenement_status !== 'gepubliceerd' || !binnen(nu, dn.inschrijving_vanaf, dn.inschrijving_tot) || !dn.sessiekeuze) {
+  if (dn.evenement_status !== 'gepubliceerd' || !binnen(nu, dn.inschrijving_vanaf, dn.inschrijving_tot)) {
     throw new DbFout('NIET_MEER_WIJZIGBAAR');
   }
-  if (new Set(sessies).size !== sessies.length) throw new DbFout('ONGELDIGE_SESSIEKEUZE');
+  const dubbel = dn.doelgroepen_dubbel === 1;
+  const eigenGroep = dn.doelgroep_id ?? '';
+  const delen = reeks ?? [{ doelgroepId: eigenGroep, sessies }];
+  if (delen.some((x) => new Set(x.sessies).size !== x.sessies.length) || new Set(delen.map((x) => x.doelgroepId)).size !== delen.length) {
+    throw new DbFout('ONGELDIGE_SESSIEKEUZE');
+  }
+  const gevraagd = [...new Set(delen.flatMap((x) => x.sessies))];
+  if (!dubbel && delen.flatMap((x) => x.sessies).length !== gevraagd.length) throw new DbFout('ONGELDIGE_SESSIEKEUZE');
 
-  const [voorbij, dagdelenR, huidigR, gekozenR] = await db.batch<any>([
+  const [voorbij, dagdelenR, huidigR, gekozenR, groepenR] = await db.batch<any>([
     heeftVoorbijeDag(db, id),
     db
       .prepare(
-        `select i.dagdeel_id, d.sessiekeuze_tot from inschrijvingen i join evenement_dagen d on d.dag_id = i.dag_id
+        `select i.dagdeel_id, coalesce(i.doelgroep_id, ?) as g, d.sessiekeuze_tot from inschrijvingen i join evenement_dagen d on d.dag_id = i.dag_id
          where i.deelnemer_id = ? and i.sessie_id is null and i.status <> 'geannuleerd'`,
       )
-      .bind(id),
+      .bind(eigenGroep, id),
     db
-      .prepare(`select inschrijving_id, sessie_id, dagdeel_id from inschrijvingen where deelnemer_id = ? and sessie_id is not null and status <> 'geannuleerd'`)
-      .bind(id),
+      .prepare(
+        `select inschrijving_id, sessie_id, dagdeel_id, coalesce(doelgroep_id, ?) as g from inschrijvingen
+         where deelnemer_id = ? and sessie_id is not null and status <> 'geannuleerd'`,
+      )
+      .bind(eigenGroep, id),
     db
       .prepare(
         `select s.sessie_id, s.tijdsblok_id, s.code, s.doelgroep_id, s.uniek_per_deelnemer, s.status, s.zichtbaar,
                 t.zichtbaar as blok_zichtbaar, t.type, t.dagdeel_id
          from sessies s join tijdsblokken t on t.tijdsblok_id = s.tijdsblok_id
-         where s.sessie_id in (${plaatshouders(Math.max(sessies.length, 1))})`,
+         where s.sessie_id in (${plaatshouders(Math.max(gevraagd.length, 1))})`,
       )
-      .bind(...(sessies.length ? sessies : [''])),
+      .bind(...(gevraagd.length ? gevraagd : [''])),
+    db.prepare(`select doelgroep_id, sessiekeuze from doelgroepen where evenement_id = ?`).bind(dn.evenement_id),
   ]);
   if (voorbij.results[0].n > 0) throw new DbFout('NIET_MEER_WIJZIGBAAR');
 
   const keuzeOpen = new Map<string, boolean>(
     dagdelenR.results.map((dd: any) => [dd.dagdeel_id, dd.sessiekeuze_tot == null || nu <= Date.parse(dd.sessiekeuze_tot)]),
   );
-  const huidig = huidigR.results as { inschrijving_id: string; sessie_id: string; dagdeel_id: string }[];
+  const eigenDagdelen = new Map<string, Set<string>>();
+  for (const r of dagdelenR.results as { dagdeel_id: string; g: string }[]) {
+    eigenDagdelen.set(r.g, (eigenDagdelen.get(r.g) ?? new Set()).add(r.dagdeel_id));
+  }
+  const huidig = huidigR.results as { inschrijving_id: string; sessie_id: string; dagdeel_id: string; g: string }[];
   const gekozen = gekozenR.results as any[];
-  const alGekozen = new Set(huidig.map((h) => h.sessie_id));
+  const sessiekeuze = new Map((groepenR.results as { doelgroep_id: string; sessiekeuze: number }[]).map((g) => [g.doelgroep_id, g.sessiekeuze === 1]));
 
-  // Elke gevraagde keuze: in een eigen dagdeel waar kiezen nog open is en voor de juiste doelgroep;
+  // Elke gevraagde keuze: in een eigen dagdeel van die doelgroep waar kiezen nog open is en voor de juiste doelgroep;
   // een nieuw lesje moet bovendien open en zichtbaar zijn (een huidig lesje mag blijven).
   const bereik = await bereikPerDoelgroep(env, dn.evenement_id);
-  const geldig = gekozen.filter(
-    (s) =>
-      s.type === 'keuze' &&
-      keuzeOpen.get(s.dagdeel_id) === true &&
-      (s.doelgroep_id == null || s.doelgroep_id === dn.doelgroep_id) &&
-      (alGekozen.has(s.sessie_id) || magDoelgroep(bereik, dn.doelgroep_id, 'tijdsblokken', s.tijdsblok_id)) &&
-      (alGekozen.has(s.sessie_id) || (s.status === 'open' && s.zichtbaar === 1 && s.blok_zichtbaar === 1)),
-  );
-  if (geldig.length !== sessies.length) throw new DbFout('ONGELDIGE_SESSIEKEUZE');
-  if (new Set(gekozen.map((s) => s.tijdsblok_id)).size !== gekozen.length) throw new DbFout('MEERDERE_SESSIES_IN_TIJDSBLOK');
-  const codes = gekozen.filter((s) => s.uniek_per_deelnemer === 1 && s.code != null).map((s) => s.code);
-  if (new Set(codes).size !== codes.length) throw new DbFout('ZELFDE_ONDERDEEL_DUBBEL');
+  for (const deel of delen) {
+    const g = deel.doelgroepId;
+    const dagdelen = eigenDagdelen.get(g);
+    if (!dagdelen || sessiekeuze.get(g) === false) {
+      if (deel.sessies.length) throw new DbFout('ONGELDIGE_SESSIEKEUZE');
+      continue;
+    }
+    const alGekozen = new Set(huidig.filter((h) => h.g === g).map((h) => h.sessie_id));
+    const eigen = gekozen.filter((s) => deel.sessies.includes(s.sessie_id));
+    const geldig = eigen.filter(
+      (s) =>
+        s.type === 'keuze' &&
+        keuzeOpen.get(s.dagdeel_id) === true &&
+        dagdelen.has(s.dagdeel_id) &&
+        (s.doelgroep_id == null || s.doelgroep_id === g) &&
+        (alGekozen.has(s.sessie_id) || magDoelgroep(bereik, g, 'tijdsblokken', s.tijdsblok_id)) &&
+        (alGekozen.has(s.sessie_id) || (s.status === 'open' && s.zichtbaar === 1 && s.blok_zichtbaar === 1)),
+    );
+    if (geldig.length !== deel.sessies.length) throw new DbFout('ONGELDIGE_SESSIEKEUZE');
+    if (new Set(eigen.map((s) => s.tijdsblok_id)).size !== eigen.length) throw new DbFout('MEERDERE_SESSIES_IN_TIJDSBLOK');
+    const codes = eigen.filter((s) => s.uniek_per_deelnemer === 1 && s.code != null).map((s) => s.code);
+    if (new Set(codes).size !== codes.length) throw new DbFout('ZELFDE_ONDERDEEL_DUBBEL');
 
-  const open = [...keuzeOpen.entries()].filter(([, o]) => o).map(([dd]) => dd);
-  if (open.length) {
-    const verplicht = await db
-      .prepare(`select tijdsblok_id from tijdsblokken where type = 'keuze' and verplicht = 1 and dagdeel_id in (${plaatshouders(open.length)})`)
-      .bind(...open)
-      .all<{ tijdsblok_id: string }>();
-    const nodig = verplicht.results.filter((t) => magDoelgroep(bereik, dn.doelgroep_id, 'tijdsblokken', t.tijdsblok_id));
-    if (nodig.some((t) => !gekozen.some((s) => s.tijdsblok_id === t.tijdsblok_id))) throw new DbFout('VERPLICHT_TIJDSBLOK_ONTBREEKT');
+    const open = [...dagdelen].filter((dd) => keuzeOpen.get(dd));
+    if (open.length) {
+      const verplicht = await db
+        .prepare(`select tijdsblok_id from tijdsblokken where type = 'keuze' and verplicht = 1 and dagdeel_id in (${plaatshouders(open.length)})`)
+        .bind(...open)
+        .all<{ tijdsblok_id: string }>();
+      const nodig = verplicht.results.filter((t) => magDoelgroep(bereik, g, 'tijdsblokken', t.tijdsblok_id));
+      if (nodig.some((t) => !eigen.some((s) => s.tijdsblok_id === t.tijdsblok_id))) throw new DbFout('VERPLICHT_TIJDSBLOK_ONTBREEKT');
+    }
+  }
+  if (!dubbel) {
+    const codes = gekozen.filter((s) => s.uniek_per_deelnemer === 1 && s.code != null).map((s) => s.code);
+    if (new Set(codes).size !== codes.length) throw new DbFout('ZELFDE_ONDERDEEL_DUBBEL');
   }
 
-  const weg = huidig.filter((h) => keuzeOpen.get(h.dagdeel_id) && !sessies.includes(h.sessie_id));
-  const erbij = gekozen.filter((s) => !alGekozen.has(s.sessie_id));
+  const vraagVan = new Map(delen.map((d) => [d.doelgroepId, d.sessies]));
+  const weg = huidig.filter((h) => vraagVan.has(h.g) && keuzeOpen.get(h.dagdeel_id) && !vraagVan.get(h.g)!.includes(h.sessie_id));
+  const erbij = delen.flatMap((d) =>
+    d.sessies
+      .filter((sid) => !huidig.some((h) => h.g === d.doelgroepId && h.sessie_id === sid))
+      .map((sid) => ({ sessieId: sid, doelgroepId: d.doelgroepId || null })),
+  );
   if (!weg.length && !erbij.length) return { gewijzigd: false };
 
   try {
     await schrijf(db, [
       // Eerst de oude keuzes vrijgeven, zodat de unieke index (één keuze per tijdsblok) de nieuwe toelaat
       ...weg.map((h) => db.prepare(`update inschrijvingen set status = 'geannuleerd' where inschrijving_id = ?`).bind(h.inschrijving_id)),
-      ...erbij.map((s) =>
+      ...erbij.map((r) =>
         db
           .prepare(
-            `insert into inschrijvingen (inschrijving_id, deelnemer_id, evenement_id, dag_id, dagdeel_id, tijdsblok_id, sessie_id, status)
-             select ?1, ?2, d.evenement_id, dd.dag_id, dd.dagdeel_id, s.tijdsblok_id, s.sessie_id, ${STATUS_SESSIE}
+            `insert into inschrijvingen (inschrijving_id, deelnemer_id, evenement_id, dag_id, dagdeel_id, tijdsblok_id, sessie_id, status, doelgroep_id)
+             select ?1, ?2, d.evenement_id, dd.dag_id, dd.dagdeel_id, s.tijdsblok_id, s.sessie_id, ${STATUS_SESSIE}, ?4
              from sessies s join tijdsblokken t on t.tijdsblok_id = s.tijdsblok_id join dagdelen dd on dd.dagdeel_id = t.dagdeel_id
              join evenement_dagen d on d.dag_id = dd.dag_id
              where s.sessie_id = ?3`,
           )
-          .bind(crypto.randomUUID(), id, s.sessie_id),
+          .bind(crypto.randomUUID(), id, r.sessieId, r.doelgroepId),
       ),
-      ...weg.map((h) => promoveerWachtlijst(db, h.sessie_id)),
+      ...[...new Set(weg.map((h) => h.sessie_id))].map((sid) => promoveerWachtlijst(db, sid)),
       door(db, id, 'ouder'),
     ]);
   } catch (fout) {
-    if (fout instanceof DbFout) await welkeIsVolzet(env, fout, [], erbij.map((s) => s.sessie_id));
+    if (fout instanceof DbFout) await welkeIsVolzet(env, fout, [], erbij.map((r) => r.sessieId));
     throw fout;
   }
   return { gewijzigd: true };

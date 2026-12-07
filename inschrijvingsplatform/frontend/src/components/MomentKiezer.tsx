@@ -8,6 +8,8 @@ interface Props {
   toonSessiekeuzeInfo: boolean;
   /** Gekozen doelgroep: een moment dat niet voor haar bedoeld is, wordt niet getoond. */
   doelgroepId: string;
+  /** Momenten die al bij een andere doelgroep gekozen zijn (dagdeel-id → naam van die doelgroep): grijs en niet te kiezen. */
+  alGekozenBij?: Record<string, string>;
 }
 
 /** Mag deze doelgroep dit moment of tijdsblok zien? `null` in doelgroepen betekent: iedereen mag. */
@@ -22,7 +24,7 @@ export function plaatsenTekst(vrij: number | null, capaciteit: number | null): s
 }
 
 /** Keuze van dag + dagdeel. Eén keuze (rondjes) of meerdere (vinkjes) volgens maxDagdelen. */
-export function MomentKiezer({ evenement, gekozen, onWijzig, fout, toonSessiekeuzeInfo, doelgroepId }: Props) {
+export function MomentKiezer({ evenement, gekozen, onWijzig, fout, toonSessiekeuzeInfo, doelgroepId, alGekozenBij }: Props) {
   const meerdere = evenement.maxDagdelen > 1;
   const dagdelenVan = (dag: Evenement['dagen'][number]) => dag.dagdelen.filter((dd) => voorDoelgroep(dd.doelgroepen, doelgroepId));
 
@@ -46,7 +48,8 @@ export function MomentKiezer({ evenement, gekozen, onWijzig, fout, toonSessiekeu
           )}
           <div className="kaarten">
             {dagdelenVan(dag).map((dd) => {
-              const vol = dd.capaciteit !== null && dd.vrij === 0;
+              const elders = alGekozenBij?.[dd.id];
+              const vol = (dd.capaciteit !== null && dd.vrij === 0) || !!elders;
               const actief = gekozen.includes(dd.id);
               const plaatsen = plaatsenTekst(dd.vrij, dd.capaciteit);
               return (
@@ -64,7 +67,7 @@ export function MomentKiezer({ evenement, gekozen, onWijzig, fout, toonSessiekeu
                     <span className="kaart__sub">
                       {dd.startUur} – {dd.eindUur}
                     </span>
-                    {plaatsen && <span className={`badge${vol ? ' badge--vol' : ' badge--bijna'}`}>{plaatsen}</span>}
+                    {elders ? <span className="badge badge--vol">Al gekozen bij {elders}</span> : plaatsen && <span className={`badge${vol ? ' badge--vol' : ' badge--bijna'}`}>{plaatsen}</span>}
                   </span>
                 </label>
               );

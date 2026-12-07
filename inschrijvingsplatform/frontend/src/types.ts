@@ -65,6 +65,10 @@ export interface Evenement {
   deelnemerType: 'leerling' | 'volwassene';
   leerjaarOpties: string[];
   maxDagdelen: number;
+  /** De doelgroepen worden na elkaar doorlopen als één inschrijving (en niet gekozen). */
+  doelgroepenNaElkaar?: boolean;
+  /** Hetzelfde moment mag bij meerdere doelgroepen gekozen worden (anders staat het bij de volgende grijs). */
+  doelgroepenDubbel?: boolean;
   contactEmail: string | null;
   privacyTekst: string | null;
   bewaartermijnDagen: number;
@@ -107,6 +111,8 @@ export interface RegistratieAanvraag {
   deelnemer: DeelnemerInvoer;
   dagdelen: string[];
   sessies: string[];
+  /** Enkel bij doelgroepen na elkaar: per doelgroep de eigen momenten en lesjes. */
+  reeks?: { doelgroepId: string; dagdelen: string[]; sessies: string[] }[];
   turnstileToken?: string;
   /** Token van de uitnodiging (link uit een mail), zodat de inschrijving aan het juiste gezin en kind gekoppeld wordt. */
   uitnodiging?: string;
@@ -202,8 +208,14 @@ export interface RegistratieOverzicht {
   wijzigen?: KeuzeWijziging | null;
 }
 
+/** Lesjes wijzigen: één groep per doelgroep (bij een gewone inschrijving één, bij doelgroepen na elkaar meerdere). */
 export interface KeuzeWijziging {
+  groepen: KeuzeGroep[];
+}
+
+export interface KeuzeGroep {
   doelgroepId: string;
+  naam: string;
   dagen: { dagNaam: string; dagdeel: Dagdeel }[];
   /** Huidige keuze per keuzeblok (tijdsblok-id → sessie-id, '' = geen). */
   keuzes: Record<string, string>;

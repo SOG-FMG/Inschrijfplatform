@@ -273,7 +273,7 @@ export async function lesOpties(env: Env, actor: Actor, deelnemerId: string) {
   else if (!heeft(actor, 'evenementen.lesje_wijzigen')) throw new DbFout('GEEN_TOEGANG');
   const db = env.DB;
   const [dn, dagdelen, gekozen] = await db.batch<any>([
-    db.prepare(`select doelgroep_id from deelnemers where deelnemer_id = ?`).bind(deelnemerId),
+    db.prepare(`select dn.doelgroep_id, e.doelgroepen_na_elkaar from deelnemers dn join evenementen e on e.evenement_id = dn.evenement_id where dn.deelnemer_id = ?`).bind(deelnemerId),
     db.prepare(
       `select distinct i.dagdeel_id, d.naam as dag, dd.naam as dagdeel from inschrijvingen i join dagdelen dd on dd.dagdeel_id = i.dagdeel_id
        join evenement_dagen d on d.dag_id = i.dag_id where i.deelnemer_id = ? and i.sessie_id is null and i.status <> 'geannuleerd'`,
@@ -281,7 +281,8 @@ export async function lesOpties(env: Env, actor: Actor, deelnemerId: string) {
     db.prepare(`select tijdsblok_id, sessie_id, status from inschrijvingen where deelnemer_id = ? and sessie_id is not null and status <> 'geannuleerd'`).bind(deelnemerId),
   ]);
   const ids = (dagdelen.results as any[]).map((d) => d.dagdeel_id);
-  const doelgroep = dn.results[0]?.doelgroep_id ?? null;
+  // Bij doelgroepen na elkaar horen de lesjes bij meerdere doelgroepen: dan filteren we niet op één doelgroep.
+  const doelgroep = dn.results[0]?.doelgroepen_na_elkaar === 1 ? null : dn.results[0]?.doelgroep_id ?? null;
 
   // Alle momenten van het evenement, om er een deelnemer naartoe te kunnen verplaatsen. Momenten die deze
   // doelgroep niet mag kiezen, laten we weg — zelfde regel als op het formulier (doelgroepmomenten.ts).

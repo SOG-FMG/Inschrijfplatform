@@ -65,6 +65,11 @@ export interface RegistratieInvoer {
   deelnemer: DeelnemerInvoer;
   dagdelen: string[];
   sessies: string[];
+  /**
+   * Alleen bij een evenement met doelgroepen na elkaar: per doelgroep de eigen momenten en lesjes.
+   * `dagdelen` en `sessies` hierboven blijven de optelsom, maar de server leest deze lijst.
+   */
+  reeks?: { doelgroepId: string; dagdelen: string[]; sessies: string[] }[];
   turnstileToken?: string;
   /** Token van een uitnodiging (link uit een mail): koppelt de inschrijving aan dat contact en die persoon. */
   uitnodiging?: string;

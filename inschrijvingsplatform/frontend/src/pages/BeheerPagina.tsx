@@ -119,7 +119,7 @@ export function BeheerPagina({ token }: { token: string }) {
   );
 }
 
-/** Zelfde keuzescherm als op het formulier, met de huidige keuzes al aangeduid. */
+/** Zelfde keuzescherm als op het formulier, met de huidige keuzes al aangeduid. Bij doelgroepen na elkaar een blok per doelgroep. */
 function KeuzesWijzigen({ token, w, onKlaar, onVernieuw, onAnnuleer }: {
   token: string;
   w: KeuzeWijziging;
@@ -127,17 +127,19 @@ function KeuzesWijzigen({ token, w, onKlaar, onVernieuw, onAnnuleer }: {
   onVernieuw: (r: RegistratieOverzicht) => void;
   onAnnuleer: () => void;
 }) {
-  const [keuzes, setKeuzes] = useState<Record<string, string>>(w.keuzes);
+  // Per doelgroep de eigen keuzes: dezelfde sessie kan bij twee doelgroepen staan, dus niet in één lijst gooien.
+  const [keuzes, setKeuzes] = useState<Record<string, Record<string, string>>>(() => Object.fromEntries(w.groepen.map((g) => [g.doelgroepId, g.keuzes])));
   const [fout, setFout] = useState<string | null>(null);
   const [volzet, setVolzet] = useState<string | undefined>();
   const [bezig, setBezig] = useState(false);
-  const gewijzigd = Object.keys(keuzes).some((k) => keuzes[k] !== w.keuzes[k]);
+  const gewijzigd = w.groepen.some((g) => Object.keys(keuzes[g.doelgroepId]).some((k) => keuzes[g.doelgroepId][k] !== g.keuzes[k]));
 
   const bewaar = async () => {
     setBezig(true);
     setFout(null);
     try {
-      const nieuw = await api.wijzigKeuzes(token, Object.values(keuzes).filter(Boolean));
+      const reeks = w.groepen.map((g) => ({ doelgroepId: g.doelgroepId, sessies: Object.values(keuzes[g.doelgroepId]).filter(Boolean) }));
+      const nieuw = await api.wijzigKeuzes(token, reeks.flatMap((x) => x.sessies), reeks);
       onKlaar(nieuw, 'Je keuze is gewijzigd. Je krijgt een mail met het nieuwe overzicht.');
     } catch (e) {
       setFout(e instanceof ApiFout ? e.message : 'Wijzigen is mislukt.');
@@ -160,18 +162,23 @@ function KeuzesWijzigen({ token, w, onKlaar, onVernieuw, onAnnuleer }: {
       }}
     >
       <p>Kies een ander lesje en klik op <strong>Wijziging bewaren</strong>. Je huidige plaats blijft behouden tot je bewaart.</p>
-      {w.dagen.map(({ dagNaam, dagdeel }) => (
-        <SessieKiezer
-          key={dagdeel.id}
-          dagNaam={dagNaam}
-          dagdeel={dagdeel}
-          doelgroepId={w.doelgroepId}
-          sessiekeuze
-          keuzes={keuzes}
-          onKies={(tb, s) => setKeuzes((oud) => ({ ...oud, [tb]: s }))}
-          fouten={{}}
-          volzetGemeld={volzet}
-        />
+      {w.groepen.map((g) => (
+        <div key={g.doelgroepId}>
+          {w.groepen.length > 1 && <h3 className="groepstitel">{g.naam}</h3>}
+          {g.dagen.map(({ dagNaam, dagdeel }) => (
+            <SessieKiezer
+              key={dagdeel.id}
+              dagNaam={dagNaam}
+              dagdeel={dagdeel}
+              doelgroepId={g.doelgroepId}
+              sessiekeuze
+              keuzes={keuzes[g.doelgroepId]}
+              onKies={(tb, s) => setKeuzes((oud) => ({ ...oud, [g.doelgroepId]: { ...oud[g.doelgroepId], [tb]: s } }))}
+              fouten={{}}
+              volzetGemeld={volzet}
+            />
+          ))}
+        </div>
       ))}
       {fout && <div className="melding melding--fout" role="alert">{fout}</div>}
       <div className="knoppen">

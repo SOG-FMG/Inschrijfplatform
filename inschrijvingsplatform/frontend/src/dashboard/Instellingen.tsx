@@ -5,6 +5,7 @@ import { etiketUrl } from './Etiketten';
 import { Formulier, type Groep } from './instellingen/Formulier';
 import { KopieerDagdeel } from './instellingen/Kopieren';
 import { LokaalOpCode } from './instellingen/LokaalOpCode';
+import { DoelgroepenNaElkaar } from './instellingen/DoelgroepenNaElkaar';
 import { MomentDoelgroepen } from './instellingen/MomentDoelgroepen';
 import { Sessies } from './instellingen/Sessies';
 import { Tabel, type Kolom } from './instellingen/Tabel';
@@ -35,7 +36,7 @@ type Tab = (typeof TABS)[number]['id'];
 /** Het evenement heeft veel velden; wat je zelden aanraakt begint ingeklapt. */
 const EVENEMENT_GROEPEN: Groep[] = [
   { titel: 'Het evenement', velden: ['titel', 'slug', 'status', 'type_evenement', 'organisator', 'start_datum', 'eind_datum', 'omschrijving'] },
-  { titel: 'Inschrijven', velden: ['inschrijving_vanaf', 'inschrijving_tot', 'deelnemer_type', 'max_dagdelen', 'leerjaar_opties', 'voorinschrijving'] },
+  { titel: 'Inschrijven', velden: ['inschrijving_vanaf', 'inschrijving_tot', 'deelnemer_type', 'max_dagdelen', 'leerjaar_opties', 'voorinschrijving', 'doelgroepen_na_elkaar', 'doelgroepen_dubbel'] },
   { titel: 'Contact, privacy en bewaren', velden: ['contact_email', 'privacy_tekst', 'bewaartermijn_dagen'], dicht: true },
   { titel: 'Huisstijl op het formulier', velden: ['logo', 'logo_hoogte', 'icoon', 'kleur_primair', 'kleur_accent'], dicht: true },
   { titel: 'Interne opmerkingen', velden: ['opmerkingen'], dicht: true },
@@ -245,6 +246,10 @@ export function Instellingen({ evenementId, naVerandering }: { evenementId: stri
           <p className="d-klein">De dagen van het evenement. De momenten (voormiddag, namiddag …) stel je in op het tabblad Momenten.</p>
           <Tabel soort="dag" rijen={data.dagen} kolommen={DAG_KOLOMMEN} gemeen={gemeen} wijz={wijz} ouderId={ev.evenement_id} />
         </div>
+      )}
+
+      {tab === 'momenten' && (
+        <DoelgroepenNaElkaar evenement={ev} aantalDoelgroepen={data.doelgroepen.length} gemeen={gemeen} onKlaar={herlaad} />
       )}
 
       {tab === 'momenten' && data.doelgroepen.length > 0 && (

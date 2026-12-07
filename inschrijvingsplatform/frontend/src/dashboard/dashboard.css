@@ -200,6 +200,9 @@
 /* Subtabbladen (doelgroep binnen Momenten): zelfde fiche-look, iets kleiner. */
 .it-subtabs button { font-size: 1em; padding: 4px 11px; }
 .md-dag { margin-top: 14px; }
+.d-info { width: 1.4em; height: 1.4em; padding: 0; border: 1px solid var(--d-zacht); border-radius: 50%; background: none; color: var(--d-zacht); font: italic bold .85em Georgia, serif; line-height: 1; cursor: pointer; }
+.d-info:hover, .d-info[aria-expanded='true'] { background: var(--d-zacht); color: #fff; }
+.d-info__tekst { margin: 6px 0 0 24px; max-width: 60em; }
 .md-moment { padding: 6px 0 6px 2px; border-top: 1px solid var(--d-rand); }
 .md-blokken { margin: 2px 0 0 26px; display: flex; flex-direction: column; gap: 2px; }
 

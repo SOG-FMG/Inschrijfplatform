@@ -213,11 +213,19 @@ export default defineModule({
         const { env, request, params } = ctx;
         if (await teSnel(env.RL_REGISTRATIE, request)) return teVeelAanvragen();
         const hash = await sha256(params.token);
-        const sessies = (await ctx.leesJson(8 * 1024))?.sessies;
+        const body = await ctx.leesJson(8 * 1024);
+        const sessies = body?.sessies;
         if (!Array.isArray(sessies) || sessies.length > 30 || !sessies.every((i) => typeof i === 'string' && /^[A-Za-z0-9-]{1,64}$/.test(i))) {
           throw new ValidatieFout({ sessies: 'Ongeldige keuze.' });
         }
-        const { gewijzigd } = await wijzigKeuzesViaToken(env, hash, sessies);
+        const ruw = body?.reeks;
+        const reeks = Array.isArray(ruw)
+          ? ruw.slice(0, 20).map((x: any) => ({ doelgroepId: typeof x?.doelgroepId === 'string' ? x.doelgroepId : '', sessies: Array.isArray(x?.sessies) ? x.sessies : [] }))
+          : undefined;
+        if (reeks && !reeks.every((x: any) => /^[A-Za-z0-9-]{0,64}$/.test(x.doelgroepId) && x.sessies.length <= 30 && x.sessies.every((i: unknown) => typeof i === 'string' && /^[A-Za-z0-9-]{1,64}$/.test(i)))) {
+          throw new ValidatieFout({ sessies: 'Ongeldige keuze.' });
+        }
+        const { gewijzigd } = await wijzigKeuzesViaToken(env, hash, sessies, reeks);
         const overzicht = await registratieViaToken(env, hash);
         const id = gewijzigd ? (await annulatieGegevens(env, hash))?.deelnemerId : null;
         const gegevens = id ? await mailGegevens(env, id) : null;
@@ -503,6 +511,7 @@ export default defineModule({
     DUBBELE_INSCHRIJVING: [409, 'Deze deelnemer is al ingeschreven met dit e-mailadres. Bekijk je bevestigingsmail.'],
     ONGELDIGE_SESSIEKEUZE: [400, 'Een gekozen onderdeel is niet meer beschikbaar. Vernieuw de pagina.'],
     MEERDERE_SESSIES_IN_TIJDSBLOK: [400, 'Kies maximaal één onderdeel per tijdsblok.'],
+    ZELFDE_MOMENT_DUBBEL: [400, 'Je koos hetzelfde moment bij twee onderdelen. Kies bij elk onderdeel een ander moment.'],
     ZELFDE_ONDERDEEL_DUBBEL: [400, 'Je koos twee keer hetzelfde onderdeel. Kies iets anders.'],
     VERPLICHT_TIJDSBLOK_ONTBREEKT: [400, 'Maak een keuze voor elk verplicht tijdsblok.'],
     DAGDEEL_VOLZET: [409, 'Dit moment is intussen volzet. Kies een ander moment.'],
