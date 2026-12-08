@@ -96,6 +96,7 @@ describe('publiek evenement', () => {
     expect(Object.keys(r.data[0]).sort()).toEqual(['gemeente', 'id', 'korteNaam', 'naam', 'postcode', 'straat']);
     const regio = await api('GET', '/api/scholen/regio');
     expect(regio.data.regio).toBe('Oost-Vlaanderen');
+    expect(regio.headers.get('Cache-Control')).toBe('public, max-age=300');
     expect(regio.data.scholen.length).toBeGreaterThan(500);
     expect(regio.data.scholen.every((s: any) => s.postcode >= '9000' && s.postcode <= '9999')).toBe(true);
   });
@@ -526,6 +527,11 @@ describe('scholenlijst bijwerken (Dashboard → Scholen)', () => {
     await sql(`update scholen set postcode = '2000' where instellingsnummer = 999001`);
     expect((await api('PATCH', '/api/beheer/onderwijs/regio', { provincies: ['antwerpen', 'limburg'] })).data.naam).toBe('Antwerpen en Limburg');
     expect((await api('GET', '/api/scholen/regio')).data.scholen.map((s: any) => s.naam)).toEqual(['School 999001']);
+    // Geen scholen in de regio: niet in de cache van de browser.
+    await api('PATCH', '/api/beheer/onderwijs/regio', { provincies: ['brussel'] });
+    const leeg = await api('GET', '/api/scholen/regio');
+    expect(leeg.data.scholen).toEqual([]);
+    expect(leeg.headers.get('Cache-Control')).toBe('no-store');
     await api('PATCH', '/api/beheer/onderwijs/regio', { provincies: ['oost-vlaanderen'] });
   });
 });

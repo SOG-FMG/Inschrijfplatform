@@ -122,7 +122,7 @@ export function Scholen() {
       {klaar && <Melding soort="ok">{klaar}</Melding>}
       {scholenVerouderd(status) && !bezig && (
         <Melding soort="let-op">
-          {l ? `De lijst is meer dan ${SCHOLEN_VERVALDAGEN} dagen niet bijgewerkt.` : 'De lijst is nog nooit bijgewerkt vanuit Onderwijs Vlaanderen.'} Klik op <strong>Nu bijwerken</strong>.
+          {l ? `De lijst is meer dan ${SCHOLEN_VERVALDAGEN} dagen niet bijgewerkt.` : 'De lijst is nog nooit bijgewerkt vanuit Onderwijs Vlaanderen.'} Werk ze hieronder bij.
         </Melding>
       )}
 
@@ -142,25 +142,23 @@ export function Scholen() {
           Onderwijs Vlaanderen werkt de lijst maandelijks bij. Bijwerken duurt een halve minuut; laat deze pagina zolang open. Scholen die
           niet meer in de lijst staan, verdwijnen uit het formulier maar blijven bij bestaande inschrijvingen staan.
         </p>
-        <div className="d-knoppen d-knoppen--links">
-          <button type="button" className="d-knop" onClick={() => bijwerken(viaApi)} disabled={!!bezig}>{bezig ? 'Bezig…' : 'Nu bijwerken'}</button>
-        </div>
+        <ol>
+          <li>
+            Download de twee bestanden van Onderwijs Vlaanderen (klik op de links; je browser bewaart ze):{' '}
+            <a href={BRON_INSTELLINGEN} target="_blank" rel="noreferrer">instellingen</a> en{' '}
+            <a href={BRON_LOCATIES} target="_blank" rel="noreferrer">instellingslocaties</a>.
+          </li>
+          <li>
+            Kies ze hier <strong>samen</strong> (Ctrl ingedrukt houden):{' '}
+            <input type="file" accept=".csv,text/csv" multiple disabled={!!bezig} onChange={(e) => { kiesBestanden(e.target.files); e.target.value = ''; }} />
+          </li>
+        </ol>
         {bezig && <p role="status">{bezig}</p>}
-
-        <details open={fout !== ''} style={{ marginTop: 12 }}>
-          <summary>Bestanden zelf kiezen (als <em>Nu bijwerken</em> niet lukt)</summary>
-          <ol>
-            <li>
-              Download de twee bestanden van Onderwijs Vlaanderen (open de links; je browser bewaart ze):{' '}
-              <a href={BRON_INSTELLINGEN} target="_blank" rel="noreferrer">instellingen</a> en{' '}
-              <a href={BRON_LOCATIES} target="_blank" rel="noreferrer">instellingslocaties</a>.
-            </li>
-            <li>
-              Kies ze hier samen:{' '}
-              <input type="file" accept=".csv,text/csv" multiple disabled={!!bezig} onChange={(e) => { kiesBestanden(e.target.files); e.target.value = ''; }} />
-            </li>
-          </ol>
-        </details>
+        <p className="d-klein">
+          Rechtstreeks ophalen lukt nu niet: de server van Onderwijs Vlaanderen stuurt een onvolledig certificaat mee dat je browser wel
+          aanvaardt, maar het platform niet. Is dat hersteld, dan kan het ook in één klik:{' '}
+          <button type="button" className="d-knop d-knop--secundair d-knop--klein" onClick={() => bijwerken(viaApi)} disabled={!!bezig}>Automatisch proberen</button>
+        </p>
       </section>
 
       <section className="d-kaart">

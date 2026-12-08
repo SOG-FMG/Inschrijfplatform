@@ -6,6 +6,12 @@ import { bewaarStuk, rondAf, scholen, scholenRegio, status, zetRegio } from './d
 const BRONNEN: Record<string, string> = { instellingen: BRON_INSTELLINGEN, locaties: BRON_LOCATIES };
 
 /**
+ * Kort in de cache van de browser: na het bijwerken ziet het formulier de nieuwe lijst binnen 5 minuten.
+ * Een lege lijst (nog niet ingeladen) nooit: anders blijft het zoekveld leeg, ook als de lijst intussen geladen is.
+ */
+const cache = (leeg: boolean) => ({ 'Cache-Control': leeg ? 'no-store' : 'public, max-age=300' });
+
+/**
  * Onderwijs: de scholenlijst (vestigingsplaatsen uit de open data van Onderwijs Vlaanderen) voor het
  * inschrijfformulier. Het formulier toont standaard de scholen van de regio van de installatie (Dashboard →
  * Scholen), met een vinkje om in heel Vlaanderen te zoeken. Leerlingen met ouder als contact, het leerjaar,
@@ -32,13 +38,19 @@ export default defineModule({
       methode: 'GET',
       pad: '/scholen',
       toegang: 'publiek',
-      handler: async ({ env }) => json(await scholen(env), 200, { 'Cache-Control': 'public, max-age=3600' }),
+      async handler({ env }) {
+        const lijst = await scholen(env);
+        return json(lijst, 200, cache(lijst.length === 0));
+      },
     },
     {
       methode: 'GET',
       pad: '/scholen/regio',
       toegang: 'publiek',
-      handler: async ({ env }) => json(await scholenRegio(env), 200, { 'Cache-Control': 'public, max-age=3600' }),
+      async handler({ env }) {
+        const r = await scholenRegio(env);
+        return json(r, 200, cache(r.scholen.length === 0));
+      },
     },
     {
       methode: 'GET',
