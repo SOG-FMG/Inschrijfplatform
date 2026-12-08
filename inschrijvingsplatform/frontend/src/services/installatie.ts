@@ -12,22 +12,41 @@ export interface Installatie {
   termen: { sessiegever: string; sessiegevers: string };
   /** Actieve modules (backend/src/modules); leeg zolang het profiel laadt. */
   modules: string[];
+  /** Gegevens onderaan de publieke pagina's (Dashboard → Organisatie). Lege velden worden niet getoond. */
+  voettekst: Voettekst;
 }
 
+export interface Voettekst {
+  naam: string;
+  adres: string;
+  telefoon: string;
+  email: string;
+  website: string;
+  privacyUrl: string;
+  extra: string;
+}
+
+export const LEGE_VOETTEKST: Voettekst = { naam: '', adres: '', telefoon: '', email: '', website: '', privacyUrl: '', extra: '' };
+
 const STANDAARD_TERMEN = { sessiegever: 'sessiegever', sessiegevers: 'sessiegevers' };
-const LEEG: Installatie = { organisatie: '', aanmeldDomeinen: [], termen: STANDAARD_TERMEN, modules: [] };
+const LEEG: Installatie = { organisatie: '', aanmeldDomeinen: [], termen: STANDAARD_TERMEN, modules: [], voettekst: LEGE_VOETTEKST };
 let geladen: Promise<Installatie> | null = null;
 
 export function laadInstallatie(): Promise<Installatie> {
-  if (isDemo) return Promise.resolve({ organisatie: 'Demo', aanmeldDomeinen: ['*'], termen: STANDAARD_TERMEN, modules: [] });
+  if (isDemo) return Promise.resolve({ organisatie: 'Demo', aanmeldDomeinen: ['*'], termen: STANDAARD_TERMEN, modules: [], voettekst: LEGE_VOETTEKST });
   geladen ??= fetch(`${BASIS}/api/installatie`)
     .then((r) => (r.ok ? (r.json() as Promise<Installatie>) : LEEG))
-    .then((i) => ({ ...i, termen: i.termen ?? STANDAARD_TERMEN }))
+    .then((i) => ({ ...i, termen: i.termen ?? STANDAARD_TERMEN, voettekst: { ...LEGE_VOETTEKST, ...i.voettekst } }))
     .catch(() => {
       geladen = null; // later opnieuw proberen
       return LEEG;
     });
   return geladen;
+}
+
+/** Na een wijziging (bv. de voettekst): het profiel opnieuw ophalen bij het volgende gebruik. */
+export function vergeetInstallatie() {
+  geladen = null;
 }
 
 /** Het profiel, of een leeg profiel zolang het laadt (teksten vallen dan terug op algemene woorden). */

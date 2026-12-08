@@ -33,7 +33,8 @@ export function schoolLabels(scholen: School[]): string[] {
  * Zoekveld op de officiële scholenlijst (vestigingsplaatsen, zie Dashboard → Scholen). Standaard enkel de scholen van
  * de regio van deze installatie; met het vinkje heel Vlaanderen (die lijst wordt pas dan opgehaald).
  * Elk getypt woord moet ergens voorkomen (naam, korte naam, gemeente, postcode of straat), ook midden in een woord.
- * Scholen waar een woord mee begint, staan bovenaan. Staat de school er niet in, dan wordt de vrije tekst
+ * Volgorde: eerst de regio, dan op postcode (9000 Gent en omstreken bovenaan), dan de scholen waar een woord mee
+ * begint, dan alfabetisch. Staat de school er niet in, dan wordt de vrije tekst
  * bewaard als 'andere school'.
  *
  * Eigen combobox i.p.v. <datalist>: de native lijst kapt lange namen af en is niet te stylen.
@@ -56,6 +57,7 @@ export function SchoolKiezer({ tekst, onWijzig, fout, label = 'Huidige school' }
   }, [vlaanderen, alle]);
 
   const scholen = vlaanderen && alle?.length ? alle : regio.scholen;
+  const inRegio = useMemo(() => new Set(regio.scholen.map((s) => s.id)), [regio.scholen]);
 
   const items = useMemo(() => {
     const labels = schoolLabels(scholen);
@@ -69,16 +71,22 @@ export function SchoolKiezer({ tekst, onWijzig, fout, label = 'Huidige school' }
   const perLabel = useMemo(() => new Map(items.map((i) => [i.laag, i.school])), [items]);
   const gekozen = perLabel.get(tekst.trim().toLowerCase());
 
-  // Alle getypte woorden moeten voorkomen; eerst de scholen waar de meeste woorden mee beginnen, verder alfabetisch.
+  // Alle getypte woorden moeten voorkomen. Volgorde: regio, postcode, woorden waar het mee begint, alfabetisch.
   const suggesties = useMemo(() => {
     const woorden = schoolZoekvorm(tekst).split(' ').filter(Boolean);
     if (woorden.length === 0) return [];
     return items
       .filter((i) => woorden.every((w) => i.zoek.includes(w)))
-      .map((i, volgorde) => ({ ...i, volgorde, begin: woorden.filter((w) => i.zoek.includes(` ${w}`)).length }))
-      .sort((a, b) => b.begin - a.begin || a.volgorde - b.volgorde)
+      .map((i, volgorde) => ({
+        ...i,
+        volgorde,
+        regio: inRegio.has(i.school.id) ? 0 : 1,
+        postcode: i.school.postcode || '9999',
+        begin: woorden.filter((w) => i.zoek.includes(` ${w}`)).length,
+      }))
+      .sort((a, b) => a.regio - b.regio || a.postcode.localeCompare(b.postcode) || b.begin - a.begin || a.volgorde - b.volgorde)
       .slice(0, MAX_SUGGESTIES);
-  }, [items, tekst]);
+  }, [items, tekst, inRegio]);
 
   const zichtbaar = open && suggesties.length > 0;
 

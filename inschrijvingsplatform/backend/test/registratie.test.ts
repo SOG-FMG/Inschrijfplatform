@@ -534,6 +534,15 @@ describe('scholenlijst bijwerken (Dashboard → Scholen)', () => {
     expect(leeg.headers.get('Cache-Control')).toBe('no-store');
     await api('PATCH', '/api/beheer/onderwijs/regio', { provincies: ['oost-vlaanderen'] });
   });
+
+  test('voettekst: instellen (enkel https-links) en publiek in /api/installatie', async () => {
+    expect((await api('GET', '/api/installatie')).data.voettekst).toMatchObject({ naam: '', privacyUrl: '' });
+    const fout = await api('PATCH', '/api/beheer/organisatie/voettekst', { naam: 'Wispelberg', privacyUrl: 'javascript:alert(1)', email: 'geen-adres' });
+    expect(fout.status).toBe(400);
+    const v = { naam: 'Freinetmiddenschool Gent', adres: 'Kerkstraat 1, 9000 Gent', telefoon: '09 123 45 67', email: 'info@example.org', website: 'https://example.org', privacyUrl: 'https://example.org/privacy', extra: '' };
+    expect((await api('PATCH', '/api/beheer/organisatie/voettekst', v)).data).toEqual(v);
+    expect((await api('GET', '/api/installatie')).data.voettekst).toEqual(v);
+  });
 });
 
 describe('logging', () => {

@@ -38,7 +38,7 @@ test('labels: straat erbij als naam en gemeente dubbel zijn', () => {
   ]);
 });
 
-test('zoeken midden in woorden, op meerdere woorden, zonder leestekens; begin van een woord eerst; vinkje voor heel Vlaanderen', async () => {
+test('zoeken midden in woorden, op meerdere woorden, zonder leestekens; op postcode, begin van een woord eerst; vinkje voor heel Vlaanderen', async () => {
   const onWijzig = vi.fn();
   render(<Opstelling onWijzig={onWijzig} />);
   await screen.findByText(/Zoek in Oost-Vlaanderen/);
@@ -61,9 +61,19 @@ test('zoeken midden in woorden, op meerdere woorden, zonder leestekens; begin va
   fireEvent.change(veld, { target: { value: '9700' } });
   expect(lijst()).toHaveLength(2);
 
+  // Op postcode: Gent (9000) vóór Oudenaarde (9700), ook als de naam later in het alfabet komt.
+  fireEvent.change(veld, { target: { value: 'basisschool' } });
+  expect(lijst()).toEqual([
+    'GO! Basisschool De Tovertuin (Gent)',
+    'Basisschool Kombooms (Gent)',
+    'Vrije Basisschool Sint-Paulus – Markt (Oudenaarde)',
+    'Vrije Basisschool Sint-Paulus – Kerkplein (Oudenaarde)',
+  ]);
+
   fireEvent.change(veld, { target: { value: 'boom' } });
   fireEvent.click(screen.getByRole('checkbox', { name: 'Zoeken in heel Vlaanderen' }));
-  await waitFor(() => expect(lijst()).toContain('Basisschool Boomstraat (Leuven)'));
+  // Buiten de regio komt na de regio, ook met een lagere postcode.
+  await waitFor(() => expect(lijst()).toEqual(['Freinetschool De Boomgaard (Gent)', 'Basisschool Kombooms (Gent)', 'Basisschool Boomstraat (Leuven)']));
   expect(screen.getByText(/Zoek in heel Vlaanderen/)).toBeTruthy();
 
   fireEvent.click(screen.getByText('Basisschool Boomstraat (Leuven)'));

@@ -53,6 +53,14 @@ h2[tabindex='-1']:focus { outline: none; }
 .pagina { max-width: 608px; margin: 0 auto; padding: 19px 13px 38px; }
 
 .kop { margin-bottom: 13px; }
+
+/* Voettekst met de gegevens van de school (Dashboard → Organisatie). Onderaan rechts staat de knop "Probleem of idee?". */
+.voettekst { max-width: 608px; margin: 0 auto; padding: 14px 13px 72px; border-top: 1px solid var(--rand); color: var(--tekst-zacht);
+  font-size: .9rem; display: flex; flex-direction: column; gap: 3px; }
+.voettekst strong { color: inherit; }
+.voettekst a { color: var(--primair); }
+.voettekst__contact { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.voettekst__extra { white-space: pre-line; }
 .kop__logo { display: block; width: auto; max-width: 100%; object-fit: contain; object-position: left; margin-bottom: 6px; } /* hoogte: instelling logo_hoogte */
 .kop__organisator { margin: 0; color: var(--tekst-zacht); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; font-size: .8rem; }
 .kop h1 { margin: 3px 0 0; font-size: clamp(1.6rem, 4vw, 2.1rem); line-height: 1.2; }

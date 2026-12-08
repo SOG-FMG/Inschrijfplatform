@@ -8,6 +8,7 @@ import { testmail, verstuur } from '../mail';
 import { json } from './http';
 import { rollenEnRechten, zetRecht } from './rollen';
 import { defineModule } from './module';
+import { bewaarVoettekst } from './voettekst';
 
 /**
  * De kern als module: altijd actief. Aanmelden, account en medewerkers (src/auth/routes.ts) worden nog
@@ -22,6 +23,7 @@ export default defineModule({
 
   rechten: {
     'kern.mail.testen': { omschrijving: 'Een testmail naar zichzelf sturen', rollen: [] },
+    'kern.organisatie.beheren': { omschrijving: 'De gegevens van de organisatie onderaan de formulieren aanpassen (voettekst)', rollen: [] },
     'kern.gebruikers.beheren': { omschrijving: 'Medewerkers toevoegen, wijzigen en hun 2FA herstellen', rollen: [] },
     'kern.contacten.bekijken': {
       omschrijving: 'De contactenlijst bekijken: medewerkers en lesgevers, en waar ze voorkomen', rollen: ['schoolbeheerder'], instelbaar: true,
@@ -37,6 +39,18 @@ export default defineModule({
   },
 
   routes: [
+    {
+      methode: 'PATCH',
+      pad: '/organisatie/voettekst',
+      toegang: 'beheer',
+      recht: 'kern.organisatie.beheren',
+      async handler(ctx) {
+        const { env, gebruiker, ip } = ctx;
+        const v = await bewaarVoettekst(env, await ctx.leesJson(8 * 1024));
+        await audit(env, gebruiker, 'installatie_instellingen', 'voettekst', 'UPDATE', undefined, ip).run();
+        return v;
+      },
+    },
     {
       methode: 'GET',
       pad: '/contacten',

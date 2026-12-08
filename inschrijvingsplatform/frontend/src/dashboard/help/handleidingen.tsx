@@ -69,7 +69,7 @@ export const HANDLEIDINGEN: Handleiding[] = [
               <li><Naar pad="/dashboard">Evenementen</Naar>: de lijst, met per evenement Overzicht, Instellingen, Aanwezigheid, Rapporten, Etiketten en de export naar Excel.</li>
               <li><Naar pad="/dashboard/voorinschrijvingen">Voorinschrijvingen</Naar>: formulieren, imports, statistieken en uitnodigen.</li>
               <li>Rechtsboven bij Evenementen: <Naar pad="/dashboard/importeren">Importeren</Naar> (voor wie mag importeren), om de gegevens van een schooljaar in te laden.</li>
-              <li>Contacten, Medewerkers, Meldingen, Mailteksten, Scholen en Privacy: voor beheerders.</li>
+              <li>Contacten, Medewerkers, Meldingen, Mailteksten, Scholen, Organisatie en Privacy: voor beheerders.</li>
             </ul>
             <p>Onderaan het menu staat <strong>Help bij deze pagina</strong>: dat opent deze handleiding bij de stap over de pagina waar je bent.</p>
           </>
@@ -671,6 +671,16 @@ export const HANDLEIDINGEN: Handleiding[] = [
         ),
       },
       {
+        id: 'organisatie',
+        titel: 'Voettekst van de formulieren',
+        inhoud: (
+          <>
+            <p>Op <Naar pad="/dashboard/organisatie">Organisatie</Naar> vul je de gegevens van de school in: naam, adres, telefoon, e-mail, website en een link naar de privacyverklaring. Ze staan onderaan het inschrijfformulier, het voorinschrijfformulier en de pagina waar ouders hun inschrijving bekijken.</p>
+            <p>Lege velden worden niet getoond. Onderaan de pagina zie je een voorbeeld. Na het bewaren staat de nieuwe voettekst binnen 5 minuten op de formulieren.</p>
+          </>
+        ),
+      },
+      {
         id: 'scholen',
         titel: 'De scholenlijst bijwerken',
         inhoud: (
@@ -713,6 +723,7 @@ export const HELP_PER_PAD: [RegExp, string, string][] = [
   [/^\/dashboard\/meldingen/, 'beheer', 'meldingen'],
   [/^\/dashboard\/privacy/, 'beheer', 'privacy'],
   [/^\/dashboard\/scholen/, 'beheer', 'scholen'],
+  [/^\/dashboard\/organisatie/, 'beheer', 'organisatie'],
   [/^\/dashboard\/account/, 'start', 'account'],
   [/^\/dashboard$/, 'evenement', 'nieuw'],
 ];

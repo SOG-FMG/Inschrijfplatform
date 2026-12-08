@@ -42,6 +42,8 @@ test('GET /api/installatie geeft naam, domeinen en actieve modules, zonder aanme
   const res = await worker.fetch(new Request('http://localhost/api/installatie'), env, {} as ExecutionContext);
   expect(res.status).toBe(200);
   expect(await res.json()).toEqual({ organisatie: 'Cultureel Centrum Meulestede', aanmeldDomeinen: ['meulestede.be'], termen: { sessiegever: 'sessiegever', sessiegevers: 'sessiegevers' }, modules: ['kern', 'evenementen', 'meldingen'],
+    // zonder databank: lege voettekst, de pagina werkt wel
+    voettekst: { naam: '', adres: '', telefoon: '', email: '', website: '', privacyUrl: '', extra: '' },
   });
 });
 

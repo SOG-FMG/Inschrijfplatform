@@ -10,6 +10,7 @@ import { Importeren } from './Importeren';
 import { Instellingen } from './Instellingen';
 import { InstellingenOud } from './InstellingenOud';
 import { Mailteksten } from './Mailteksten';
+import { Organisatie } from './Organisatie';
 import { Medewerkers } from './Medewerkers';
 import { Meldingen } from './Meldingen';
 import { Privacy } from './Privacy';
@@ -64,12 +65,14 @@ export const DASHBOARD_MODULES: DashboardModule[] = [
     menu: [
       { href: '/dashboard/contacten', label: 'Contacten', volgorde: 18, recht: 'kern.contacten.bekijken', actief: (p) => p.startsWith('/dashboard/contacten') },
       { href: '/dashboard/medewerkers', label: 'Medewerkers', volgorde: 20, recht: 'kern.gebruikers.beheren', actief: (p) => p.startsWith('/dashboard/medewerkers') },
+      { href: '/dashboard/organisatie', label: 'Organisatie', volgorde: 70, recht: 'kern.organisatie.beheren', actief: (p) => p.startsWith('/dashboard/organisatie') },
       { href: '/dashboard/account', label: 'Mijn account', volgorde: 90, actief: (p) => p.startsWith('/dashboard/account') },
     ],
     paginas: [
       { patroon: /^\/dashboard\/contacten$/, recht: 'kern.contacten.bekijken', toon: (_m, c) => <Contacten profiel={c.profiel} /> },
       { patroon: /^\/dashboard\/medewerkers$/, recht: 'kern.gebruikers.beheren', toon: (_m, c) => <Medewerkers profiel={c.profiel} /> },
       { patroon: /^\/dashboard\/medewerkers\/rechten$/, recht: 'kern.gebruikers.beheren', toon: () => <RollenRechten /> },
+      { patroon: /^\/dashboard\/organisatie$/, recht: 'kern.organisatie.beheren', toon: () => <Organisatie /> },
       { patroon: /^\/dashboard\/account$/, toon: (_m, c) => <Account profiel={c.profiel} naVerandering={c.naVerandering} /> },
       { patroon: /^\/dashboard\/help(?:\/([a-z]+))?(?:\/([a-z]+))?$/, toon: (m) => <Help handleidingId={m[1]} stapId={m[2]} /> },
     ],

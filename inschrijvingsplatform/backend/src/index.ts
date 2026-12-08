@@ -3,6 +3,7 @@ import { DbFout } from './kern/fouten';
 import { MeldingFout } from './modules/meldingen/db';
 import { cors, json, leesJson, nietGevonden } from './kern/http';
 import { installatie } from './kern/installatie';
+import { leesVoettekst } from './kern/voettekst';
 import { CRON_ELKE_5_MIN, type BeheerCtx, type PubliekCtx } from './kern/module';
 import { maakRegister, type Register } from './kern/register';
 import { leesAanpassingen } from './kern/rollen';
@@ -69,7 +70,7 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
 
   // Profiel van de installatie, voor teksten en modules in de frontend (ook vóór het aanmelden).
   if (request.method === 'GET' && pathname === '/api/installatie') {
-    return json({ ...installatie(env), modules: reg.actief.map((m) => m.id) }, 200, { 'Cache-Control': 'public, max-age=300' });
+    return json({ ...installatie(env), modules: reg.actief.map((m) => m.id), voettekst: await leesVoettekst(env) }, 200, { 'Cache-Control': 'public, max-age=300' });
   }
 
   if (pathname.startsWith('/api/')) {

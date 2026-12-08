@@ -1,5 +1,6 @@
 import { ApiFout } from '../types';
 import { BASIS } from './api';
+import type { Voettekst } from './installatie';
 
 /** Aanroepen voor het beheer. De sessie zit in een HttpOnly-cookie; hier is geen token om te bewaren. */
 export async function call<T>(pad: string, init?: { method?: string; body?: unknown; ruw?: { data: Blob; type: string } }): Promise<T> {
@@ -292,6 +293,9 @@ export const beheerApi = {
     call<{ ok: true }>(`/api/beheer/gebruikers/${id}`, { method: 'PATCH', body: wijziging }),
   resetGebruiker: (id: string) => post<Uitnodiging>(`/api/beheer/gebruikers/${id}/reset`),
   testMail: () => post<{ ok: boolean; provider: string; status?: string; fout?: string }>('/api/beheer/mail/test'),
+
+  // voettekst van de publieke pagina's (Dashboard → Organisatie)
+  zetVoettekst: (v: Voettekst) => call<Voettekst>('/api/beheer/organisatie/voettekst', { method: 'PATCH', body: v }),
 
   // scholenlijst (platformbeheer, Dashboard → Scholen)
   scholenStatus: () => call<ScholenStatus>('/api/beheer/onderwijs/scholen'),
