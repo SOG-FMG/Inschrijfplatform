@@ -290,6 +290,8 @@
 .instellingen .iv textarea { font: inherit; padding: 3px 5px; border: 1px solid var(--d-rand); border-radius: 3px; width: 100%; background: var(--vlak); color: inherit; }
 .instellingen .iv textarea { resize: vertical; }
 .iv__hulp { color: var(--d-zacht); font-size: .9em; }
+.iv__vraag { color: var(--d-zacht); cursor: help; }
+.it-form__hulpbalk { display: flex; gap: .75em; align-items: baseline; justify-content: flex-end; margin-bottom: .5em; }
 .iv--fout input, .iv--fout select, .iv--fout textarea { border-color: var(--fout) !important; }
 .iv__fout { color: var(--fout); font-size: .9em; font-weight: 600; }
 .iv__kleur { display: flex; gap: 6px; align-items: center; }

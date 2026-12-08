@@ -1,3 +1,4 @@
+import { TEKSTEN } from './teksten';
 import { bereikPerDoelgroep, doelgroepenVoor } from './doelgroepmomenten';
 import type { Env } from '../../types';
 
@@ -13,6 +14,8 @@ interface EvenementRij {
   max_dagdelen: number;
   doelgroepen_na_elkaar: number;
   doelgroepen_dubbel: number;
+  moment_automatisch: number;
+  [tekst: `tekst_${string}`]: string | null;
   contact_email: string | null;
   privacy_tekst: string | null;
   bewaartermijn_dagen: number;
@@ -97,6 +100,9 @@ export async function publiekEvenement(env: Env, slug: string) {
     // Zelfde regel als bij het registreren (registratie.ts): met minder dan twee doelgroepen valt er niets na elkaar te doen.
     doelgroepenNaElkaar: e.doelgroepen_na_elkaar === 1 && groepen.results.length >= 2,
     doelgroepenDubbel: e.doelgroepen_dubbel === 1,
+    momentAutomatisch: e.moment_automatisch === 1,
+    // Eigen teksten op het formulier; enkel wat ingevuld is (de rest neemt de standaardtekst).
+    teksten: Object.fromEntries(TEKSTEN.map(([k]) => [k.slice(6), e[k as `tekst_${string}`]]).filter(([, w]) => w)),
     contactEmail: e.contact_email,
     privacyTekst: e.privacy_tekst,
     bewaartermijnDagen: e.bewaartermijn_dagen,

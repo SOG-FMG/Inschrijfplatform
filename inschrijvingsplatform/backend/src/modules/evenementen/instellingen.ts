@@ -5,6 +5,7 @@ import type { Env } from '../../types';
 import { ValidatieFout } from '../../validatie';
 import { audit } from '../../kern/audit';
 import { DbFout } from '../../kern/fouten';
+import { TEKSTEN } from './teksten';
 
 /**
  * Instellingen van een evenement: algemeen, doelgroepen, dagen, dagdelen, tijdsblokken en sessies (lesjes).
@@ -15,7 +16,7 @@ import { DbFout } from '../../kern/fouten';
  * ouder-id's, created_*), kunnen via deze routes nooit gewijzigd worden.
  */
 
-export type Soort = 'evenement' | 'doelgroep' | 'dag' | 'dagdeel' | 'tijdsblok' | 'sessie' | 'locatie';
+export type Soort = 'evenement' | 'doelgroep' | 'dag' | 'dagdeel' | 'tijdsblok' | 'sessie' | 'locatie' | 'sessiesoort';
 type VeldType = 'tekst' | 'lang' | 'datum' | 'uur' | 'datumtijd' | 'getal' | 'jaNee' | 'keuze' | 'slug' | 'email' | 'lijst' | 'ref' | 'kleur' | 'logo' | 'icoon';
 
 export interface Veld {
@@ -79,6 +80,8 @@ export const SCHEMA: Record<Soort, Definitie> = {
         hulp: 'Het formulier loopt alle doelgroepen na elkaar af, als één inschrijving. Kan pas bij minstens twee doelgroepen.' },
       { naam: 'doelgroepen_dubbel', label: 'Zelfde moment bij meerdere doelgroepen', type: 'jaNee', standaard: false,
         hulp: 'Enkel bij doelgroepen na elkaar. Uit: een moment dat al bij een doelgroep gekozen is, staat bij de volgende grijs. Aan: de deelnemer mag het ook bij een tweede doelgroep kiezen en telt dan twee keer mee.' },
+      { naam: 'moment_automatisch', label: 'Eén moment per doelgroep vanzelf kiezen', type: 'jaNee', standaard: false,
+        hulp: 'Heeft een doelgroep (via “Een eigen keuze” bij Doelgroepen) maar één moment om uit te kiezen, dan wordt dat moment vanzelf gekozen en vraagt het formulier er niet naar. Uit = de deelnemer bevestigt het moment altijd zelf.' },
       { naam: 'deelnemer_type', label: 'Deelnemers', type: 'keuze', verplicht: true, standaard: 'leerling',
         opties: opties(['leerling', 'Leerlingen (met ouder als contact)'], ['volwassene', 'Volwassenen']) },
       { naam: 'leerjaar_opties', label: 'Keuzes voor leerjaar', type: 'lijst', standaard: [], hulp: 'Gescheiden door komma’s, bv. 5de leerjaar, 6de leerjaar' },
@@ -86,6 +89,7 @@ export const SCHEMA: Record<Soort, Definitie> = {
       { naam: 'contact_email', label: 'E-mailadres voor vragen', type: 'email',
         hulp: 'Vult {{contactEmail}} in de mails. Leeg = die regel valt weg uit de bevestiging. Staat ook op het formulier en op de persoonlijke pagina van de inschrijver.' },
       { naam: 'privacy_tekst', label: 'Privacytekst', type: 'lang' },
+      ...TEKSTEN.map(([naam, label, standaard]): Veld => ({ naam, label, type: 'tekst', hulp: `Leeg = ${standaard}` })),
       { naam: 'bewaartermijn_dagen', label: 'Bewaartermijn (dagen na het evenement)', type: 'getal', min: 0, verplicht: true, standaard: 30 },
       { naam: 'logo', label: 'Logo', type: 'logo', hulp: 'PNG, JPG of WebP, max. 500 kB. Verschijnt bovenaan het formulier.' },
       { naam: 'logo_hoogte', label: 'Hoogte logo (pixels)', type: 'getal', min: 20, max: 400, hulp: 'Leeg = 135. De breedte past zich automatisch aan.' },
@@ -156,9 +160,10 @@ export const SCHEMA: Record<Soort, Definitie> = {
     titel: 'naam',
     velden: [
       { naam: 'naam', label: 'Naam', type: 'tekst', verplicht: true, hulp: 'Bv. Keuzelesje 1, Rondleiding' },
-      { naam: 'type', label: 'Soort', type: 'keuze', verplicht: true, standaard: 'keuze',
-        opties: opties(['keuze', 'Keuze (deelnemer kiest een lesje)'], ['programma', 'Programma (voor iedereen)']) },
-      { naam: 'verplicht', label: 'Keuze verplicht', type: 'jaNee', standaard: false },
+      { naam: 'type', label: 'Type tijdsblok', type: 'keuze', verplicht: true, standaard: 'keuze',
+        opties: opties(['keuze', 'Keuze (deelnemer kiest een lesje)'], ['programma', 'Programma (voor iedereen)']),
+        hulp: 'Keuze: de deelnemer kiest één sessie uit dit tijdsblok. Programma: iedereen volgt hetzelfde (bv. een rondleiding), er valt niets te kiezen.' },
+      { naam: 'verplicht', label: 'Keuze verplicht', type: 'jaNee', standaard: false, hulp: 'Aan = de deelnemer moet een sessie uit dit tijdsblok kiezen om te kunnen inschrijven. Enkel bij het type Keuze.' },
       { naam: 'zichtbaar', label: 'Zichtbaar', type: 'jaNee', standaard: true,
         hulp: 'Uit = dit tijdsblok en zijn lesjes staan niet op het inschrijfformulier. Hier blijven ze staan.' },
       { naam: 'omschrijving', label: 'Omschrijving', type: 'lang' },
@@ -176,8 +181,9 @@ export const SCHEMA: Record<Soort, Definitie> = {
     velden: [
       { naam: 'titel', label: 'Titel', type: 'tekst', verplicht: true },
       { naam: 'code', label: 'Code', type: 'tekst', hulp: 'Zelfde code in een ander tijdsblok = zelfde lesje (niet twee keer te kiezen)' },
-      { naam: 'soort_id', label: 'Soort', type: 'ref', ref: 'soort' },
-      { naam: 'doelgroep_id', label: 'Doelgroep', type: 'ref', ref: 'doelgroep', hulp: 'Leeg = iedereen' },
+      { naam: 'soort_id', label: 'Soort sessie', type: 'ref', ref: 'soort',
+        hulp: 'Een label voor wat voor sessie dit is (bv. Proeflesje, Workshop, Rondleiding). Enkel informatief: het staat bij de sessie op het formulier en in de rapporten en heeft geen invloed op wie wat ziet. Leeg = geen soort.' },
+      { naam: 'doelgroep_id', label: 'Doelgroep', type: 'ref', ref: 'doelgroep', hulp: 'Beperkt deze ene sessie tot één doelgroep. Leeg = iedereen die het tijdsblok te zien krijgt. Welke doelgroep een moment of tijdsblok ziet, stel je in bij Doelgroepen; dit veld is dus enkel nodig als doelgroepen binnen hetzelfde tijdsblok een andere sessie moeten zien.' },
       { naam: 'locatie_id', label: 'Lokaal', type: 'ref', ref: 'locatie' },
       { naam: 'capaciteit', label: 'Max. deelnemers', type: 'getal', min: 0, hulp: 'Leeg = onbeperkt' },
       { naam: 'lesgever_contact_id', label: 'Leerkracht', type: 'ref', ref: 'contact',
@@ -186,12 +192,14 @@ export const SCHEMA: Record<Soort, Definitie> = {
         hulp: 'Verschijnt op de rapporten. Wordt overschreven zodra je hierboven een contact kiest; typ hier enkel iemand die niet bij de contacten staat.' },
       { naam: 'lesgever_email', label: 'E-mail leerkracht', type: 'email', intern: true, hulp: 'Enkel een adres van de eigen organisatie (zelfde domein als de medewerkers). Krijgt de klaslijst via "Mailen".' },
       { naam: 'status', label: 'Status', type: 'keuze', verplicht: true, standaard: 'open',
+        hulp: 'Open = te kiezen op het formulier. Andere standen halen de sessie van het formulier of sluiten ze voor nieuwe inschrijvingen.',
         opties: opties(['open', 'Open'], ['gesloten', 'Gesloten'], ['geannuleerd', 'Geannuleerd']) },
-      { naam: 'zichtbaar', label: 'Zichtbaar', type: 'jaNee', standaard: true },
-      { naam: 'wachtlijst_toegelaten', label: 'Wachtlijst', type: 'jaNee', standaard: false },
+      { naam: 'zichtbaar', label: 'Zichtbaar', type: 'jaNee', standaard: true, hulp: 'Uit = deze sessie staat niet op het inschrijfformulier. Hier blijft ze staan.' },
+      { naam: 'wachtlijst_toegelaten', label: 'Wachtlijst', type: 'jaNee', standaard: false, hulp: 'Aan = bij een volle sessie kan de deelnemer zich op een wachtlijst zetten.' },
       { naam: 'volzet_weergave', label: 'Als volzet', type: 'keuze', verplicht: true, standaard: 'tonen',
+        hulp: 'Wat de deelnemer ziet als de sessie vol is: grijs met “Volzet”, of helemaal verborgen.',
         opties: opties(['tonen', 'Tonen als volzet'], ['verbergen', 'Verbergen']) },
-      { naam: 'uniek_per_deelnemer', label: 'Maar één keer te kiezen', type: 'jaNee', standaard: true },
+      { naam: 'uniek_per_deelnemer', label: 'Maar één keer te kiezen', type: 'jaNee', standaard: true, hulp: 'Aan = dezelfde sessie (zelfde code) kan een deelnemer niet in twee tijdsblokken kiezen.' },
       { naam: 'beschrijving', label: 'Beschrijving', type: 'lang' },
       { naam: 'kleur', label: 'Kleur', type: 'kleur' },
       volgorde,
@@ -214,6 +222,17 @@ export const SCHEMA: Record<Soort, Definitie> = {
         hulp: 'Gescheiden door komma’s. Gebruikelijk: projector, micro, geluid, touchscreen, HDMI, USB-C' },
       { naam: 'adres', label: 'Adres', type: 'tekst', hulp: 'Enkel nodig als dit lokaal op een ander adres staat dan de school' },
       { naam: 'opmerkingen', label: 'Interne opmerkingen', type: 'lang' },
+    ],
+  },
+  // De keuzelijst "Soort sessie": een label (Proeflesje, Workshop …), voor alle evenementen samen.
+  sessiesoort: {
+    tabel: 'soorten_onderdelen',
+    id: 'soort_id',
+    titel: 'naam',
+    schoolbreed: true,
+    velden: [
+      { naam: 'naam', label: 'Naam', type: 'tekst', verplicht: true, hulp: 'Bv. Proeflesje, Workshop, Rondleiding. Elke naam maar één keer.' },
+      { naam: 'beschrijving', label: 'Beschrijving', type: 'lang', hulp: 'Voor jezelf: wanneer je deze soort gebruikt. Staat niet op het formulier.' },
     ],
   },
 };
@@ -360,6 +379,7 @@ async function zetWaardenOm(env: Env, def: Definitie, invoer: Record<string, unk
 function vertaalSchemaFout(e: unknown): never {
   const m = e instanceof Error ? `${e.message} ${String((e as { cause?: unknown }).cause ?? '')}` : String(e);
   if (m.includes('UNIQUE') && m.includes('slug')) throw new ValidatieFout({ slug: 'Dit adres is al in gebruik door een ander evenement.' });
+  if (m.includes('UNIQUE') && m.includes('soorten_onderdelen')) throw new ValidatieFout({ naam: 'Deze soort bestaat al.' });
   if (m.includes('FOREIGN KEY')) throw new DbFout('IN_GEBRUIK');
   if (m.includes('CHECK')) {
     throw new ValidatieFout({ algemeen: 'Controleer de uren en datums: het einde moet na het begin liggen, en inschrijven moet eindigen na de start.' });
@@ -459,7 +479,10 @@ export async function instellingen(env: Env, g: Gebruiker, evenementId: string) 
       `select sessie_id as id, sum((status = 'bevestigd') * (1 + aantal_extra)) as bevestigd, sum((status = 'wachtlijst') * (1 + aantal_extra)) as wachtlijst
        from inschrijvingen where evenement_id = ? and sessie_id is not null group by sessie_id`,
     ).bind(evenementId),
-    db.prepare(`select soort_id as waarde, naam as label from soorten_onderdelen order by naam`),
+    db.prepare(
+      `select so.*, (select count(*) from sessies s where s.soort_id = so.soort_id) as gebruik
+       from soorten_onderdelen so order by so.naam`,
+    ),
     db.prepare(
       `select locatie_id as waarde, naam || coalesce(' – ' || nullif(lokaal, naam), '') as label from locaties
        where school_id is null or school_id = (select school_id from evenementen where evenement_id = ?) or ? = 'platformbeheerder'
@@ -493,7 +516,7 @@ export async function instellingen(env: Env, g: Gebruiker, evenementId: string) 
     kanSchrijven,
     schema: Object.fromEntries(Object.entries(SCHEMA).map(([k, d]) => [k, d.velden])),
     opties: {
-      soort: soorten.results,
+      soort: soorten.results.map((so: any) => ({ waarde: so.soort_id, label: so.naam })),
       locatie: locaties.results,
       doelgroep: doelgroepen.results.map((d: any) => ({ waarde: d.doelgroep_id, label: d.naam })),
       contact: await contactOpties(env, evenementId),
@@ -501,6 +524,8 @@ export async function instellingen(env: Env, g: Gebruiker, evenementId: string) 
     evenement,
     locaties: lokalen.results.map((l: any) => ({ ...l, faciliteiten: JSON.parse(l.faciliteiten ?? '[]') })),
     doelgroepen: doelgroepen.results,
+    // Soorten sessie (schoolbreed), met in hoeveel sessies ze gebruikt worden.
+    sessiesoorten: soorten.results,
     // Per doelgroep de eigen keuze; leeg = nog niets gekozen (en dan geldt alles, zie doelgroepmomenten.ts).
     doelgroepMomenten: Object.fromEntries(
       doelgroepen.results.map((d: any) => [
@@ -592,6 +617,11 @@ export async function verwijder(env: Env, g: Gebruiker, soort: Soort, id: string
   if (soort === 'evenement') throw new DbFout('GEEN_TOEGANG'); // te ingrijpend: zet de status op gearchiveerd
   const def = SCHEMA[soort];
   await toegangVoor(env, g, def, soort, id);
+  if (soort === 'sessiesoort') {
+    // Niet stilletjes bij andere evenementen weghalen: eerst bij die sessies een andere soort kiezen.
+    const r = await env.DB.prepare(`select count(*) as n from sessies where soort_id = ?`).bind(id).first<{ n: number }>();
+    if (r?.n) throw new ValidatieFout({ algemeen: `Deze soort staat nog bij ${r.n} sessie(s), ook in andere evenementen. Kies daar eerst een andere soort of laat ze leeg.` });
+  }
   try {
     await env.DB.batch([
       env.DB.prepare(`delete from ${def.tabel} where ${def.id} = ?`).bind(id),

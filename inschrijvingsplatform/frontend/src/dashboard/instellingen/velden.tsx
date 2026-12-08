@@ -22,6 +22,7 @@ export const ID: Record<InstellingSoort, string> = {
   tijdsblok: 'tijdsblok_id',
   sessie: 'sessie_id',
   locatie: 'locatie_id',
+  sessiesoort: 'soort_id',
 };
 
 /** Kolom die een record benoemt (voor titels en aria-labels). */
@@ -33,6 +34,7 @@ export const TITELKOLOM: Record<InstellingSoort, string> = {
   tijdsblok: 'naam',
   sessie: 'titel',
   locatie: 'naam',
+  sessiesoort: 'naam',
 };
 
 /** Hoe het scherm een soort noemt (enkelvoud, kleine letter). */
@@ -44,6 +46,7 @@ export const SOORTNAAM: Record<InstellingSoort, string> = {
   tijdsblok: 'tijdsblok',
   sessie: 'sessie',
   locatie: 'lokaal',
+  sessiesoort: 'soort sessie',
 };
 
 /** Titel van het venster waarin je er een toevoegt (het/de verschilt per woord). */
@@ -55,6 +58,7 @@ export const NIEUWNAAM: Record<InstellingSoort, string> = {
   tijdsblok: 'Nieuw tijdsblok',
   sessie: 'Nieuwe sessie',
   locatie: 'Nieuw lokaal',
+  sessiesoort: 'Nieuwe soort sessie',
 };
 
 export const hoofdletter = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
@@ -155,8 +159,10 @@ export function VeldInvoer({ v, waarde, onWijzig, opties, alleenLezen, id, label
 }
 
 /** Invoerveld met label en uitleg, voor een formulier. */
-export function Veld({ v, fout, id, evenementId, onHerlaad, ...rest }: Omit<InvoerProps, 'fout'> & {
+export function Veld({ v, fout, id, evenementId, onHerlaad, toonHulp = true, ...rest }: Omit<InvoerProps, 'fout'> & {
   fout?: string;
+  /** Uitleg onder het veld tonen. Uit: ze staat dan enkel in de hovertekst bij het label en het veld. */
+  toonHulp?: boolean;
   id: string;
   evenementId?: string;
   onHerlaad: () => void;
@@ -168,13 +174,14 @@ export function Veld({ v, fout, id, evenementId, onHerlaad, ...rest }: Omit<Invo
     return <IcoonVeld v={v} icoon={rest.waarde ? String(rest.waarde) : null} evenementId={evenementId!} alleenLezen={rest.alleenLezen} onHerlaad={onHerlaad} />;
   }
   return (
-    <div className={`iv iv--${v.type}${fout ? ' iv--fout' : ''}`}>
+    <div className={`iv iv--${v.type}${fout ? ' iv--fout' : ''}`} title={v.hulp}>
       <label htmlFor={id}>
         {v.label}
         {v.verplicht && <span className="verplicht" aria-hidden="true"> *</span>}
+        {v.hulp && !toonHulp && <span className="iv__vraag" aria-hidden="true"> ⓘ</span>}
       </label>
       <VeldInvoer {...rest} v={v} id={id} fout={!!fout} />
-      {fout ? <span className="iv__fout">{fout}</span> : v.hulp && <span className="iv__hulp">{v.hulp}</span>}
+      {fout ? <span className="iv__fout">{fout}</span> : v.hulp && toonHulp && <span className="iv__hulp">{v.hulp}</span>}
     </div>
   );
 }

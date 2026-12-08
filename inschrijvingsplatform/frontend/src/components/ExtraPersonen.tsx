@@ -76,7 +76,7 @@ export function ExtraPersonen({ evenement, groep, personen, onWijzig, fouten, le
               toonSessiekeuzeInfo={groep.sessiekeuze} onWijzig={(d) => zet(i, { dagdelen: d })} />
             {groep.sessiekeuze && evenement.dagen.flatMap((dag) =>
               dag.dagdelen.filter((dd) => p.dagdelen.includes(dd.id)).map((dd) => (
-                <SessieKiezer key={dd.id} dagNaam={dag.naam} dagdeel={dd} doelgroepId={groep.id} prefix={pre}
+                <SessieKiezer key={dd.id} dagNaam={dag.naam} dagdeel={dd} doelgroepId={groep.id} prefix={pre} geenKeuzeTekst={evenement.teksten?.geen_keuze}
                   sessiekeuze={dag.sessiekeuzeOpen} keuzes={p.keuzes} fouten={eigenFouten}
                   onKies={(tb, s) => zet(i, { keuzes: { ...p.keuzes, [tb]: s } })} />
               )),

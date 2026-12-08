@@ -38,6 +38,8 @@ export function Formulier({ soort, rij, ouderId, gemeen, groepen, onKlaar, onAnn
   const [fouten, setFouten] = useState<Record<string, string>>({});
   const [melding, setMelding] = useState<{ soort: 'ok' | 'fout'; tekst: string } | null>(null);
   const [bezig, setBezig] = useState(false);
+  // Uitleg bij de velden: standaard weg (enkel hover), met de knop Help overal zichtbaar.
+  const [toonHulp, setToonHulp] = useState(false);
   const id = rij?.[ID[soort]] as string | undefined;
   const gewijzigd = bewaarbaar(velden).filter((v) => JSON.stringify(waarden[v.naam]) !== JSON.stringify(begin[v.naam]));
 
@@ -102,6 +104,7 @@ export function Formulier({ soort, rij, ouderId, gemeen, groepen, onKlaar, onAnn
       alleenLezen={!gemeen.kanSchrijven}
       evenementId={rij?.evenement_id ?? (soort === 'evenement' ? id : undefined)}
       onHerlaad={onKlaar}
+      toonHulp={toonHulp}
     />
   );
 
@@ -113,6 +116,12 @@ export function Formulier({ soort, rij, ouderId, gemeen, groepen, onKlaar, onAnn
         opslaan();
       }}
     >
+      <div className="it-form__hulpbalk">
+        <button type="button" className="d-link" aria-pressed={toonHulp} onClick={() => setToonHulp((x) => !x)}>
+          {toonHulp ? 'Help verbergen' : 'Help'}
+        </button>
+        <span className="d-klein">Of houd de muis boven een veld voor een korte uitleg.</span>
+      </div>
       {info && <div className="it-form__info">{info}</div>}
       {indeling.map((g) =>
         !g.titel ? (

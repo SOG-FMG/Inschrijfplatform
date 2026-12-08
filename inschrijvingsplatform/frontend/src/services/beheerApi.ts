@@ -392,7 +392,7 @@ export interface BevestigingRij {
   teruggekomenOp: string | null;
 }
 
-export type InstellingSoort = 'evenement' | 'doelgroep' | 'dag' | 'dagdeel' | 'tijdsblok' | 'sessie' | 'locatie';
+export type InstellingSoort = 'evenement' | 'doelgroep' | 'dag' | 'dagdeel' | 'tijdsblok' | 'sessie' | 'locatie' | 'sessiesoort';
 
 export interface InstellingVeld {
   naam: string;

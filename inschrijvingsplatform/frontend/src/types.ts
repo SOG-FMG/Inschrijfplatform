@@ -76,6 +76,10 @@ export interface Evenement {
   doelgroepenNaElkaar?: boolean;
   /** Hetzelfde moment mag bij meerdere doelgroepen gekozen worden (anders staat het bij de volgende grijs). */
   doelgroepenDubbel?: boolean;
+  /** Heeft een doelgroep maar één moment, dan wordt het vanzelf gekozen en niet gevraagd. */
+  momentAutomatisch?: boolean;
+  /** Eigen teksten op het formulier (sleutel zonder 'tekst_'); wat ontbreekt neemt de standaardtekst. */
+  teksten?: Record<string, string>;
   contactEmail: string | null;
   privacyTekst: string | null;
   bewaartermijnDagen: number;

@@ -24,9 +24,11 @@ interface Props {
   volzetGemeld?: string;
   /** Voorvoegsel voor namen en id's, als er meer personen tegelijk op het scherm staan (extra personen). */
   prefix?: string;
+  /** Uitleg bij "Geen …" (eigen tekst van het evenement). */
+  geenKeuzeTekst?: string;
 }
 
-export function SessieKiezer({ dagNaam, dagdeel, doelgroepId, sessiekeuze, keuzes, onKies, fouten, volzetGemeld, prefix = '' }: Props) {
+export function SessieKiezer({ dagNaam, dagdeel, doelgroepId, sessiekeuze, keuzes, onKies, fouten, volzetGemeld, prefix = '', geenKeuzeTekst }: Props) {
   // Codes die al in een ander tijdsblok gekozen zijn (zelfde lesje niet twee keer)
   const gekozenCodes = new Map<string, string>();
   for (const tb of dagdeel.tijdsblokken) {
@@ -83,7 +85,7 @@ export function SessieKiezer({ dagNaam, dagdeel, doelgroepId, sessiekeuze, keuze
                       <input type="radio" name={naam} checked={keuzes[tb.id] === ''} onChange={() => onKies(tb.id, '')} />
                       <span className="sessie__inhoud">
                         <span className="sessie__titel">Geen {soort}</span>
-                        <span className="sessie__uitleg">Ik kom liever gewoon eens kijken</span>
+                        <span className="sessie__uitleg">{geenKeuzeTekst || 'Ik kom liever gewoon eens kijken'}</span>
                       </span>
                     </label>
                   )}

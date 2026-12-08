@@ -142,6 +142,8 @@ export function InschrijfPagina({ slug }: { slug: string }) {
 
   const doelgroep = evenement?.doelgroepen.find((g) => g.id === f.doelgroepId);
   const leerling = evenement?.deelnemerType !== 'volwassene';
+  /** Eigen tekst van het evenement, anders de standaard. */
+  const tekst = (sleutel: string, standaard: string) => evenement?.teksten?.[sleutel] || standaard;
 
   const naElkaar = !!evenement?.doelgroepenNaElkaar && (evenement?.doelgroepen.length ?? 0) >= 2;
   const groepKeuze = (id: string): GroepKeuze => f.reeks[id] ?? LEEG_GROEP;
@@ -463,7 +465,7 @@ export function InschrijfPagina({ slug }: { slug: string }) {
         {kop}
         <section className="kaartblok bevestiging" aria-labelledby="bevestiging-kop">
           <div className="bevestiging__icoon" aria-hidden="true">✓</div>
-          <h2 id="bevestiging-kop" ref={kopRef} tabIndex={-1}>Je inschrijving is gelukt!</h2>
+          <h2 id="bevestiging-kop" ref={kopRef} tabIndex={-1}>{tekst('bevestiging', 'Je inschrijving is gelukt!')}</h2>
           <p>
             We stuurden een bevestiging naar <strong className="pii">{f.email}</strong>. Je referentie is <strong>{antwoord.referentie}</strong>.
           </p>
@@ -574,11 +576,11 @@ export function InschrijfPagina({ slug }: { slug: string }) {
 
       <form className="kaartblok" onSubmit={volgende} noValidate>
         <h2 ref={kopRef} tabIndex={-1} className="stap-titel">
-          {stapNaam === 'Gegevens' && (leerling ? 'Over jou en je kind' : 'Je gegevens')}
-          {stapNaam === 'Moment' && 'Kies je moment'}
+          {stapNaam === 'Gegevens' && tekst('gegevens_titel', leerling ? 'Over jou en je kind' : 'Je gegevens')}
+          {stapNaam === 'Moment' && tekst('moment_titel', 'Kies je moment')}
           {stapNaam === 'Extra' && doelgroep && `Extra ${doelgroep.personenNoemer?.trim() || 'personen'} inschrijven`}
           {stapNaam === 'Doelgroep' && stapGroep && `${stapGroep.naam}: kies je moment`}
-          {stapNaam === 'Keuzes' && 'Stel je programma samen'}
+          {stapNaam === 'Keuzes' && tekst('keuzes_titel', 'Stel je programma samen')}
           {stapNaam === 'Controleren' && 'Controleer en verstuur'}
         </h2>
 
@@ -646,7 +648,7 @@ export function InschrijfPagina({ slug }: { slug: string }) {
                 waarde={f.leerjaar} onWijzig={(v) => wijzig('leerjaar', v)} fout={fouten.leerjaar} />
             )}
             {evenement.doelgroepen.length > 0 && !naElkaar && (
-              <Keuzerondjes id="veld-doelgroep" legende={leerling ? 'Ik wil info en proeflesjes voor' : 'Ik schrijf me in als'}
+              <Keuzerondjes id="veld-doelgroep" legende={tekst('doelgroep_vraag', leerling ? 'Ik wil info en proeflesjes voor' : 'Ik schrijf me in als')}
                 naam="doelgroep" verplicht
                 opties={evenement.doelgroepen.map((g) => ({ waarde: g.id, label: g.naam, beschrijving: g.beschrijving }))}
                 waarde={f.doelgroepId} onWijzig={(v) => { wijzig('doelgroepId', v); wijzig('keuzes', {}); }} fout={fouten.doelgroep} />
@@ -693,10 +695,10 @@ export function InschrijfPagina({ slug }: { slug: string }) {
                 onWijzig={(d) => { zetGroep(stapGroep.id, { dagdelen: d }); setMelding(null); setFouten((o) => ({ ...o, dagdelen: '' })); }} />
               {blokken.length > 0 && (
                 <>
-                  <p className="info">Een gekozen lesje kan je maar één keer volgen. Volzette onderdelen kan je niet meer kiezen.</p>
+                  <p className="info">{tekst('keuzes_info', 'Een gekozen lesje kan je maar één keer volgen. Volzette onderdelen kan je niet meer kiezen.')}</p>
                   {evenement.dagen.flatMap((dag) =>
                     dag.dagdelen.filter((dd) => eigen.dagdelen.includes(dd.id)).map((dd) => (
-                      <SessieKiezer key={dd.id} dagNaam={dag.naam} dagdeel={dd} doelgroepId={stapGroep.id}
+                      <SessieKiezer key={dd.id} dagNaam={dag.naam} dagdeel={dd} doelgroepId={stapGroep.id} geenKeuzeTekst={evenement.teksten?.geen_keuze}
                         sessiekeuze={dag.sessiekeuzeOpen && stapGroep.sessiekeuze}
                         keuzes={eigen.keuzes} fouten={fouten} volzetGemeld={volzetGemeld}
                         onKies={(tb, s) => { zetGroep(stapGroep.id, { keuzes: { ...eigen.keuzes, [tb]: s } }); setFouten((o) => ({ ...o, [tb]: '' })); setMelding(null); }} />
@@ -718,10 +720,10 @@ export function InschrijfPagina({ slug }: { slug: string }) {
 
         {stapNaam === 'Keuzes' && (
           <>
-            <p className="info">Een gekozen lesje kan je maar één keer volgen. Volzette onderdelen kan je niet meer kiezen.</p>
+            <p className="info">{tekst('keuzes_info', 'Een gekozen lesje kan je maar één keer volgen. Volzette onderdelen kan je niet meer kiezen.')}</p>
             {evenement.dagen.flatMap((dag) =>
               dag.dagdelen.filter((dd) => f.dagdelen.includes(dd.id)).map((dd) => (
-                <SessieKiezer key={dd.id} dagNaam={dag.naam} dagdeel={dd} doelgroepId={f.doelgroepId}
+                <SessieKiezer key={dd.id} dagNaam={dag.naam} dagdeel={dd} doelgroepId={f.doelgroepId} geenKeuzeTekst={evenement.teksten?.geen_keuze}
                   sessiekeuze={dag.sessiekeuzeOpen && (!doelgroep || doelgroep.sessiekeuze)}
                   keuzes={f.keuzes} fouten={fouten} volzetGemeld={volzetGemeld}
                   onKies={(tb, s) => { wijzig('keuzes', { ...f.keuzes, [tb]: s }); setFouten((o) => ({ ...o, [tb]: '' })); setMelding(null); }} />
@@ -793,7 +795,7 @@ export function InschrijfPagina({ slug }: { slug: string }) {
               <label>
                 <input type="checkbox" checked={f.privacy} onChange={(e) => wijzig('privacy', e.target.checked)}
                   aria-invalid={fouten.privacy ? true : undefined} aria-describedby={fouten.privacy ? 'privacy-fout' : undefined} />
-                <span>Ik heb gelezen hoe mijn gegevens verwerkt worden en ga hiermee akkoord. <span className="verplicht" aria-hidden="true">*</span></span>
+                <span>{tekst('privacy_akkoord', 'Ik heb gelezen hoe mijn gegevens verwerkt worden en ga hiermee akkoord.')} <span className="verplicht" aria-hidden="true">*</span></span>
               </label>
               {fouten.privacy && <p className="foutmelding" id="privacy-fout">{fouten.privacy}</p>}
             </div>

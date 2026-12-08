@@ -29,6 +29,7 @@ const TABS = [
   { id: 'dagen', label: 'Dagen' },
   { id: 'momenten', label: 'Momenten' },
   { id: 'lokalen', label: 'Lokalen' },
+  { id: 'soorten', label: 'Soorten sessie' },
   { id: 'sessies', label: 'Sessies' },
 ] as const;
 type Tab = (typeof TABS)[number]['id'];
@@ -36,7 +37,8 @@ type Tab = (typeof TABS)[number]['id'];
 /** Het evenement heeft veel velden; wat je zelden aanraakt begint ingeklapt. */
 const EVENEMENT_GROEPEN: Groep[] = [
   { titel: 'Het evenement', velden: ['titel', 'slug', 'status', 'type_evenement', 'organisator', 'start_datum', 'eind_datum', 'omschrijving'] },
-  { titel: 'Inschrijven', velden: ['inschrijving_vanaf', 'inschrijving_tot', 'deelnemer_type', 'max_dagdelen', 'leerjaar_opties', 'voorinschrijving', 'doelgroepen_na_elkaar', 'doelgroepen_dubbel'] },
+  { titel: 'Inschrijven', velden: ['inschrijving_vanaf', 'inschrijving_tot', 'deelnemer_type', 'max_dagdelen', 'leerjaar_opties', 'voorinschrijving', 'doelgroepen_na_elkaar', 'doelgroepen_dubbel', 'moment_automatisch'] },
+  { titel: 'Teksten op het formulier', velden: ['tekst_gegevens_titel', 'tekst_doelgroep_vraag', 'tekst_moment_titel', 'tekst_moment_vraag', 'tekst_keuzes_titel', 'tekst_keuzes_info', 'tekst_geen_keuze', 'tekst_bevestiging', 'tekst_privacy_akkoord'], dicht: true },
   { titel: 'Contact, privacy en bewaren', velden: ['contact_email', 'privacy_tekst', 'bewaartermijn_dagen'], dicht: true },
   { titel: 'Huisstijl op het formulier', velden: ['logo', 'logo_hoogte', 'icoon', 'kleur_primair', 'kleur_accent'], dicht: true },
   { titel: 'Interne opmerkingen', velden: ['opmerkingen'], dicht: true },
@@ -89,6 +91,12 @@ const LOKAAL_KOLOMMEN: Kolom[] = [
   { veld: 'lokaal', kop: 'Nummer', breedte: '9em' },
   { veld: 'capaciteit', kop: 'Plaatsen', breedte: '7em' },
   { veld: 'faciliteiten', breedte: '22%' },
+];
+
+const SOORT_KOLOMMEN: Kolom[] = [
+  { veld: 'naam', breedte: '30%' },
+  { veld: 'beschrijving', breedte: '50%' },
+  { kop: 'Gebruikt', getal: true, breedte: '8em', cel: (r) => <>{r.gebruik} sessie(s)</> },
 ];
 
 const TIJDSBLOK_KOLOMMEN: Kolom[] = [
@@ -307,7 +315,7 @@ export function Instellingen({ evenementId, naVerandering }: { evenementId: stri
                   ouderId={dag.dag_id}
                   context={dag.naam}
                   rijActies={(dd) => (
-                    <button type="button" className="d-link" onClick={() => setKopie({ dagdeel: dd, dag })}>Naar andere dag…</button>
+                    <button type="button" className="d-link" onClick={() => setKopie({ dagdeel: dd, dag })}>Kopiëren</button>
                   )}
                 />
                 {dag.dagdelen.map((dd: Rij) => (
@@ -348,6 +356,26 @@ export function Instellingen({ evenementId, naVerandering }: { evenementId: stri
             rijActies={(l) => (
               <button type="button" className="d-link" onClick={() => setOpCode(l)}>Aan sessiecode…</button>
             )}
+          />
+        </div>
+      )}
+
+      {tab === 'soorten' && (
+        <div className="d-kaart">
+          <p className="d-klein">
+            De keuzelijst <strong>Soort sessie</strong> bij een sessie (bv. Proeflesje, Workshop, Rondleiding). Het is een label:
+            het staat bij de sessie op het formulier en in de rapporten, maar bepaalt niet wie wat ziet. De lijst geldt voor
+            <strong> alle evenementen</strong>; een soort die nog bij een sessie staat, kan je niet verwijderen.
+          </p>
+          <Tabel
+            soort="sessiesoort"
+            rijen={data.sessiesoorten}
+            kolommen={SOORT_KOLOMMEN}
+            gemeen={gemeen}
+            wijz={wijz}
+            // Enkel om de knop "+ … toevoegen" te tonen: een soort hangt niet aan dit evenement.
+            ouderId={ev.evenement_id}
+            leeg="Nog geen soorten. Voeg er hier een toe, dan kan je ze bij een sessie kiezen."
           />
         </div>
       )}

@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import type { Evenement } from '../types';
 
 interface Props {
@@ -36,10 +37,21 @@ export function MomentKiezer({ evenement, gekozen, onWijzig, fout, toonSessiekeu
     if (gekozen.length < evenement.maxDagdelen) onWijzig([...gekozen, id]);
   };
 
+  // Eén moment over voor deze doelgroep (en vrij): vanzelf kiezen en niet vragen. Enkel als het evenement dat aanzet.
+  const enige = evenement.momentAutomatisch
+    ? evenement.dagen.flatMap(dagdelenVan).filter((dd) => !(dd.capaciteit !== null && dd.vrij === 0) && !alGekozenBij?.[dd.id])
+    : [];
+  const alleDagdelen = evenement.dagen.flatMap(dagdelenVan);
+  const automatisch = enige.length === 1 && alleDagdelen.length === 1 ? enige[0] : null;
+  useEffect(() => {
+    if (automatisch && !(gekozen.length === 1 && gekozen[0] === automatisch.id)) onWijzig([automatisch.id]);
+  }, [automatisch?.id, gekozen.join(',')]);
+  if (automatisch) return null;
+
   return (
     <fieldset className={`veld${fout ? ' veld--fout' : ''}`} id={`veld-${prefix}dagdelen`} aria-describedby={fout ? `${prefix}dagdelen-fout` : undefined}>
       <legend>
-        {meerdere ? `Kies je moment(en) – maximaal ${evenement.maxDagdelen}` : 'Kies de datum en het dagdeel dat jou past'}
+        {evenement.teksten?.moment_vraag || (meerdere ? `Kies je moment(en) – maximaal ${evenement.maxDagdelen}` : 'Kies de datum en het dagdeel dat jou past')}
         <span className="verplicht" aria-hidden="true"> *</span>
       </legend>
       {evenement.dagen.filter((dag) => dagdelenVan(dag).length > 0).map((dag) => (
