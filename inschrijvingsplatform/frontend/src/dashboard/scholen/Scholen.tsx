@@ -13,6 +13,10 @@ const PROVINCIES = [
   { id: 'brussel', naam: 'Brussel', postcodes: '1000–1299' },
 ];
 
+/** De bestanden van Onderwijs Vlaanderen (zie backend/src/modules/onderwijs/bron.ts). */
+const BRON_INSTELLINGEN = 'https://data-onderwijs.vlaanderen.be/onderwijsaanbod/API/instelling';
+const BRON_LOCATIES = 'https://data-onderwijs.vlaanderen.be/onderwijsaanbod/API/instellingslocatie';
+
 /** Rijen per aanvraag (zie MAX_PER_STUK in backend/src/modules/onderwijs/db.ts). */
 const PER_STUK = 500;
 /** Na zoveel dagen vraagt het dashboard om de lijst bij te werken (Onderwijs Vlaanderen werkt ze maandelijks bij). */
@@ -50,14 +54,12 @@ export function Scholen() {
     }
   };
 
-  const bijwerken = async () => {
+  /** Haalt de twee bestanden op via de API, of leest ze uit de bestanden die de gebruiker koos. */
+  const bijwerken = async (bron: () => Promise<{ instellingen: string; locaties: string }>) => {
     setFout('');
     setKlaar('');
     try {
-      setBezig('Lijst van scholen ophalen bij Onderwijs Vlaanderen…');
-      const instellingen = await beheerApi.scholenBron('instellingen');
-      setBezig('Lijst van vestigingsplaatsen ophalen bij Onderwijs Vlaanderen…');
-      const locaties = await beheerApi.scholenBron('locaties');
+      const { instellingen, locaties } = await bron();
       setBezig('Lijst lezen…');
       const scholen = selecteerScholen(instellingen, locaties).sort((a, b) => a.instellingsnummer - b.instellingsnummer || a.vestigingsnummer - b.vestigingsnummer);
       if (scholen.length < 100) throw new Error(`De lijst van Onderwijs Vlaanderen bevat maar ${scholen.length} scholen. Er is niets gewijzigd.`);
@@ -78,6 +80,30 @@ export function Scholen() {
     } finally {
       setBezig('');
     }
+  };
+
+  const viaApi = async () => {
+    setBezig('Lijst van scholen ophalen bij Onderwijs Vlaanderen…');
+    const instellingen = await beheerApi.scholenBron('instellingen');
+    setBezig('Lijst van vestigingsplaatsen ophalen bij Onderwijs Vlaanderen…');
+    return { instellingen, locaties: await beheerApi.scholenBron('locaties') };
+  };
+
+  /** Welk bestand welk is, zien we aan de kolommen (de bestandsnaam kiest de browser). */
+  const kiesBestanden = (lijst: FileList | null) => {
+    const bestanden = [...(lijst ?? [])];
+    if (bestanden.length === 0) return;
+    void bijwerken(async () => {
+      setBezig('Bestanden lezen…');
+      const teksten = await Promise.all(bestanden.map((b) => b.text()));
+      const kop = (t: string) => t.slice(0, t.indexOf('\n'));
+      const instellingen = teksten.find((t) => kop(t).includes('naam_volledig'));
+      const locaties = teksten.find((t) => kop(t).includes('vestigingsnummer'));
+      if (!instellingen || !locaties) {
+        throw new Error('Kies beide bestanden samen: de lijst van instellingen én die van instellingslocaties (CSV van Onderwijs Vlaanderen).');
+      }
+      return { instellingen, locaties };
+    });
   };
 
   const l = status?.laatsteUpdate;
@@ -117,9 +143,24 @@ export function Scholen() {
           niet meer in de lijst staan, verdwijnen uit het formulier maar blijven bij bestaande inschrijvingen staan.
         </p>
         <div className="d-knoppen d-knoppen--links">
-          <button type="button" className="d-knop" onClick={bijwerken} disabled={!!bezig}>{bezig ? 'Bezig…' : 'Nu bijwerken'}</button>
+          <button type="button" className="d-knop" onClick={() => bijwerken(viaApi)} disabled={!!bezig}>{bezig ? 'Bezig…' : 'Nu bijwerken'}</button>
         </div>
         {bezig && <p role="status">{bezig}</p>}
+
+        <details open={fout !== ''} style={{ marginTop: 12 }}>
+          <summary>Bestanden zelf kiezen (als <em>Nu bijwerken</em> niet lukt)</summary>
+          <ol>
+            <li>
+              Download de twee bestanden van Onderwijs Vlaanderen (open de links; je browser bewaart ze):{' '}
+              <a href={BRON_INSTELLINGEN} target="_blank" rel="noreferrer">instellingen</a> en{' '}
+              <a href={BRON_LOCATIES} target="_blank" rel="noreferrer">instellingslocaties</a>.
+            </li>
+            <li>
+              Kies ze hier samen:{' '}
+              <input type="file" accept=".csv,text/csv" multiple disabled={!!bezig} onChange={(e) => { kiesBestanden(e.target.files); e.target.value = ''; }} />
+            </li>
+          </ol>
+        </details>
       </section>
 
       <section className="d-kaart">

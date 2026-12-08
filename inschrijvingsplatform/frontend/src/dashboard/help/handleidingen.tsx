@@ -677,6 +677,7 @@ export const HANDLEIDINGEN: Handleiding[] = [
           <>
             <p>Op <Naar pad="/dashboard/scholen">Scholen</Naar> staat de lijst waaruit ouders hun school kiezen: alle vestigingsplaatsen van het gewoon en buitengewoon basisonderwijs en het buitengewoon secundair onderwijs, uit de open data van Onderwijs Vlaanderen.</p>
             <p>Klik één keer per maand op <strong>Nu bijwerken</strong> en laat de pagina open tot het klaar is (ongeveer een halve minuut). Nieuwe scholen komen erbij, gewijzigde adressen worden aangepast. Scholen die niet meer in de lijst staan, verdwijnen uit het formulier maar blijven bij bestaande inschrijvingen staan. Is de lijst ouder dan een maand, dan staat er een herinnering bij Evenementen.</p>
+            <p>Lukt <strong>Nu bijwerken</strong> niet (de server van Onderwijs Vlaanderen weigert soms de verbinding met het platform), open dan <strong>Bestanden zelf kiezen</strong>: download de twee bestanden via de links en kies ze samen. De rest gaat hetzelfde.</p>
             <p>Bij <strong>Regio van het formulier</strong> kies je de provincies die het formulier standaard toont, bv. Oost-Vlaanderen (postcodes 9000–9999). Ouders kunnen met het vinkje <em>Zoeken in heel Vlaanderen</em> ook de andere scholen vinden.</p>
             <Let>Elke installatie (bv. FMG en Wispelberg) heeft een eigen lijst: werk ze in elke installatie bij.</Let>
           </>

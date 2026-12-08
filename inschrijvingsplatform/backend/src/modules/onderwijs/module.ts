@@ -24,7 +24,7 @@ export default defineModule({
 
   fouten: {
     SCHOLENLIJST_ONVOLLEDIG: [409, 'De lijst van Onderwijs Vlaanderen bevat veel minder scholen dan nu. Er is niets op inactief gezet; probeer later opnieuw.'],
-    BRON_ONBEREIKBAAR: [502, 'De scholenlijst van Onderwijs Vlaanderen is nu niet bereikbaar. Probeer later opnieuw.'],
+    BRON_ONBEREIKBAAR: [502, 'De API kan de scholenlijst van Onderwijs Vlaanderen niet ophalen. Download de twee bestanden zelf en kies ze bij "Bestanden zelf kiezen".'],
   },
 
   routes: [
@@ -63,8 +63,14 @@ export default defineModule({
       async handler({ params }) {
         const url = BRONNEN[params.bestand];
         if (!url) return json({ fout: 'NIET_GEVONDEN', melding: 'Niet gevonden.' }, 404);
-        const r = await fetch(url, { headers: { Accept: 'text/csv' } }).catch(() => null);
-        if (!r?.ok || !r.body) return json({ fout: 'BRON_ONBEREIKBAAR', melding: 'De scholenlijst van Onderwijs Vlaanderen is nu niet bereikbaar. Probeer later opnieuw.' }, 502);
+        // Hun server stuurt (december 2026) een verkeerd tussencertificaat mee: browsers lossen dat zelf op, de fetch van
+        // een Worker niet. Dan kiest de platformbeheerder de gedownloade bestanden zelf (Dashboard → Scholen).
+        const r = await fetch(url, { headers: { Accept: 'text/csv' } }).catch((e) => {
+          console.error(JSON.stringify({ taak: 'scholenlijst ophalen', bestand: params.bestand, fout: String(e).slice(0, 300) }));
+          return null;
+        });
+        if (r && !r.ok) console.error(JSON.stringify({ taak: 'scholenlijst ophalen', bestand: params.bestand, status: r.status }));
+        if (!r?.ok || !r.body) return json({ fout: 'BRON_ONBEREIKBAAR', melding: 'De API kan de scholenlijst van Onderwijs Vlaanderen niet ophalen. Download de twee bestanden zelf en kies ze bij "Bestanden zelf kiezen".' }, 502);
         return new Response(r.body, { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Cache-Control': 'private, no-store' } });
       },
     },
