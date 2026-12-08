@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
-import { instellingenApi } from '../../services/beheerApi';
 import { datum, foutTekst, Melding } from '../ui';
+import { blokkenVan, bewaarProgramma, momentenVan, probleemMet, programmas, type Programma, type Selectie } from './programma';
 import type { Gemeen, Rij } from './velden';
 
 /**
@@ -12,8 +12,7 @@ import type { Gemeen, Rij } from './velden';
  * momenten en tijdsblokken. Doelgroepen die je niet aanraakt, blijven zoals ze waren (ook "alle" of "zelfde als").
  */
 
-type Selectie = { dagdelen: string[]; tijdsblokken: string[] };
-type Staat = Record<string, { momenten: Set<string>; blokken: Set<string> }>;
+type Staat = Record<string, Programma>;
 
 const sleutel = (s: { momenten: Set<string>; blokken: Set<string> }) => `${[...s.momenten].sort()}|${[...s.blokken].sort()}`;
 
@@ -24,36 +23,9 @@ export function ProgrammaRooster({ doelgroepen, dagen, selecties, gemeen, onKlaa
   gemeen: Gemeen;
   onKlaar: () => void;
 }) {
-  const momenten = useMemo(() => dagen.flatMap((d) => (d.dagdelen as Rij[]).map((dd) => ({ dag: d, dd }))), [dagen]);
-  const blokkenVan = (dd: Rij) => (dd.tijdsblokken as Rij[]) ?? [];
-
-  // Wat de doelgroep nu effectief ziet, met dezelfde regels als de backend: alle / eigen (leeg = alles) / volgt (één stap).
-  const begin = useMemo<Staat>(() => {
-    const perId = new Map(doelgroepen.map((g) => [String(g.doelgroep_id), g]));
-    const bron = (g: Rij): Rij | null => {
-      if (g.momenten_modus === 'eigen') return g;
-      if (g.momenten_modus === 'volgt') {
-        const doel = perId.get(String(g.volgt_doelgroep_id ?? ''));
-        return doel?.momenten_modus === 'eigen' ? doel : null;
-      }
-      return null;
-    };
-    const uit: Staat = {};
-    for (const g of doelgroepen) {
-      const b = bron(g);
-      const sel = b ? selecties[String(b.doelgroep_id)] ?? { dagdelen: [], tijdsblokken: [] } : { dagdelen: [], tijdsblokken: [] };
-      const m = new Set<string>();
-      const t = new Set<string>();
-      for (const { dd } of momenten) {
-        const id = String(dd.dagdeel_id);
-        if (sel.dagdelen.length && !sel.dagdelen.includes(id)) continue;
-        m.add(id);
-        for (const tb of blokkenVan(dd)) if (!sel.tijdsblokken.length || sel.tijdsblokken.includes(String(tb.tijdsblok_id))) t.add(String(tb.tijdsblok_id));
-      }
-      uit[String(g.doelgroep_id)] = { momenten: m, blokken: t };
-    }
-    return uit;
-  }, [doelgroepen, selecties, momenten]);
+  const momenten = useMemo(() => momentenVan(dagen), [dagen]);
+  // Wat elke doelgroep nu effectief ziet (programma.ts), als beginpunt van het rooster.
+  const begin = useMemo<Staat>(() => programmas(doelgroepen, dagen, selecties), [doelgroepen, dagen, selecties]);
 
   const [staat, setStaat] = useState<Staat>(begin);
   const [bezig, setBezig] = useState(false);
@@ -86,11 +58,7 @@ export function ProgrammaRooster({ doelgroepen, dagen, selecties, gemeen, onKlaa
   // Een lege keuze leest in de backend als "alles". Dat mag hier niet stilletjes gebeuren.
   const problemen = gewijzigd.flatMap((gid) => {
     const g = doelgroepen.find((x) => String(x.doelgroep_id) === gid)!;
-    const s = staat[gid];
-    if (s.momenten.size === 0) return [`${g.naam} heeft geen enkel moment meer. Vink minstens één moment aan.`];
-    const heeftBlokken = momenten.some(({ dd }) => s.momenten.has(String(dd.dagdeel_id)) && blokkenVan(dd).length > 0);
-    if (heeftBlokken && s.blokken.size === 0) return [`${g.naam} heeft geen enkel tijdsblok. Vink minstens één tijdsblok aan.`];
-    return [];
+    return probleemMet(String(g.naam), staat[gid], dagen) ?? [];
   });
 
   const bewaar = async () => {
@@ -99,8 +67,7 @@ export function ProgrammaRooster({ doelgroepen, dagen, selecties, gemeen, onKlaa
     setMelding('');
     try {
       for (const gid of gewijzigd) {
-        await instellingenApi.wijzig('doelgroep', gid, { momenten_modus: 'eigen', volgt_doelgroep_id: null });
-        await instellingenApi.doelgroepMomenten(gid, [...staat[gid].momenten], [...staat[gid].blokken]);
+        await bewaarProgramma(gid, staat[gid]);
       }
       setMelding(`Bewaard (${gewijzigd.length} ${gewijzigd.length === 1 ? 'doelgroep' : 'doelgroepen'}).`);
       onKlaar();
@@ -111,14 +78,15 @@ export function ProgrammaRooster({ doelgroepen, dagen, selecties, gemeen, onKlaa
     }
   };
 
-  if (!momenten.length) return <Melding>Er zijn nog geen momenten. Maak ze eerst aan in het subtabblad <strong>Alle doelgroepen</strong>.</Melding>;
+  if (!momenten.length) return <Melding>Er zijn nog geen momenten. Maak ze eerst aan in het subtabblad <strong>Tijdsblokken</strong>.</Melding>;
 
   return (
     <div className="d-kaart">
       <h2>Programma's per moment</h2>
       <p className="d-klein">
         Per moment een kolom per doelgroep. Wat in de kolom van een doelgroep aangevinkt staat, is haar programma op dat moment.
-        Een moment uitvinken haalt de doelgroep daar weg. Een tijdsblok dat je later toevoegt, zet je hier aan bij de doelgroepen die het krijgen.
+        Een moment uitvinken haalt de doelgroep daar weg. Dezelfde vinkjes staan ook in de kolom <em>Doelgroepen</em> van het subtabblad Tijdsblokken;
+        een nieuw tijdsblok krijgt er de doelgroepen van het laatste tijdsblok in hetzelfde moment.
         Met <em>Eén moment voor alle doelgroepen</em> (tabblad Algemeen) kiest de ouder het moment één keer en volgt elke doelgroep haar eigen programma.
       </p>
       {fout && <Melding soort="fout">{fout}</Melding>}

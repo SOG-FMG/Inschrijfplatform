@@ -607,6 +607,17 @@ export async function maak(env: Env, g: Gebruiker, soort: Soort, ouderId: string
   try {
     await env.DB.batch([
       env.DB.prepare(`insert into ${def.tabel} (${namen.join(', ')}) values (${namen.map(() => '?').join(', ')})`).bind(...namen.map((k) => kol[k])),
+      // Een nieuw tijdsblok krijgt de doelgroepen van het laatste tijdsblok in hetzelfde moment (zelfde volgorde als
+      // het scherm). Enkel doelgroepen met een eigen keuze van tijdsblokken staan in die tabel; voor de rest geldt
+      // "alle tijdsblokken", en daar hoort het nieuwe dus al vanzelf bij.
+      ...(soort === 'tijdsblok'
+        ? [env.DB.prepare(
+            `insert or ignore into tijdsblok_doelgroepen (tijdsblok_id, doelgroep_id)
+             select ?1, doelgroep_id from tijdsblok_doelgroepen where tijdsblok_id = (
+               select tijdsblok_id from tijdsblokken where dagdeel_id = ?2 and tijdsblok_id <> ?1
+               order by volgorde desc, start_uur desc limit 1)`,
+          ).bind(id, ouderId)]
+        : []),
       audit(env, g, def.tabel, id, 'AANMAKEN', waarden, ip),
     ]);
   } catch (e) {

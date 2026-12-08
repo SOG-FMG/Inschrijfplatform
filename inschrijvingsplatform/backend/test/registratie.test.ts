@@ -960,6 +960,32 @@ describe('instellingen van een evenement', () => {
     await api('PATCH', `/api/beheer/instellingen/doelgroep/${b.doelgroep_id}/momenten`, { dagdelen: [], tijdsblokken: [] });
   });
 
+  test('een nieuw tijdsblok krijgt de doelgroepen van het laatste tijdsblok in hetzelfde moment', async () => {
+    const ev = (await api('GET', `/api/beheer/evenementen/${evId}/instellingen`)).data;
+    const [a, b] = ev.doelgroepen;
+    const zet = (id: string, waarden: any) => api('PATCH', `/api/beheer/instellingen/doelgroep/${id}`, { waarden });
+    const blokken = ev.dagen.flatMap((d: any) => d.dagdelen).find((dd: any) => dd.dagdeel_id === nm1.id).tijdsblokken;
+    const laatste = blokken[blokken.length - 1];
+
+    // B ziet het laatste tijdsblok, A enkel een ander (of geen eigen keuze van tijdsblokken als er maar één is).
+    for (const g of [a, b]) await zet(g.doelgroep_id, { momenten_modus: 'eigen' });
+    await api('PATCH', `/api/beheer/instellingen/doelgroep/${b.doelgroep_id}/momenten`, { dagdelen: [nm1.id], tijdsblokken: [laatste.tijdsblok_id] });
+    const ander = blokken.find((t: any) => t.tijdsblok_id !== laatste.tijdsblok_id);
+    if (ander) await api('PATCH', `/api/beheer/instellingen/doelgroep/${a.doelgroep_id}/momenten`, { dagdelen: [nm1.id], tijdsblokken: [ander.tijdsblok_id] });
+
+    const nieuw = await api('POST', '/api/beheer/instellingen/tijdsblok', { ouderId: nm1.id, waarden: { naam: 'Extra blok', start_uur: '15:00', eind_uur: '15:30', volgorde: 99 } });
+    expect(nieuw.status).toBe(201);
+    const groepen = (await sql(`select doelgroep_id from tijdsblok_doelgroepen where tijdsblok_id = ?`, nieuw.data.id)).results.map((r: any) => r.doelgroep_id);
+    expect(groepen).toEqual([b.doelgroep_id]);
+
+    // Opruimen.
+    expect((await api('DELETE', `/api/beheer/instellingen/tijdsblok/${nieuw.data.id}`)).status).toBe(200);
+    for (const g of [a, b]) {
+      await zet(g.doelgroep_id, { momenten_modus: 'alle', volgt_doelgroep_id: null });
+      await api('PATCH', `/api/beheer/instellingen/doelgroep/${g.doelgroep_id}/momenten`, { dagdelen: [], tijdsblokken: [] });
+    }
+  });
+
   test('doelgroepen na elkaar: één inschrijving met per doelgroep eigen momenten', async () => {
     const zetEv = (waarden: any) => api('PATCH', `/api/beheer/instellingen/evenement/${evId}`, { waarden });
     const zetGroep = (id: string, waarden: any) => api('PATCH', `/api/beheer/instellingen/doelgroep/${id}`, { waarden });

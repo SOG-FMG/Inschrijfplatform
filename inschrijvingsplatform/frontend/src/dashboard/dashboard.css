@@ -211,6 +211,9 @@
 .pr-rooster th[scope='row'] { text-align: left; font-weight: normal; }
 .pr-rooster thead th { white-space: nowrap; }
 .pr-cel { text-align: center; }
+/* Kolom Doelgroepen in de tabellen met tijdsblokken (BlokDoelgroepen.tsx). */
+.bd-groepen { display: flex; flex-wrap: wrap; gap: 0 12px; }
+.bd-groepen .d-keuze { padding: 0; white-space: nowrap; }
 
 /* Versie en commit: links uitgelijnd onder Afmelden in de zijbalk. */
 .dash__versie { margin: 0; font-size: .7em; opacity: .6; font-variant-numeric: tabular-nums; }

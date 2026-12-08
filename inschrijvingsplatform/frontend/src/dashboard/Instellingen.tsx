@@ -5,6 +5,7 @@ import { etiketUrl } from './Etiketten';
 import { Formulier, type Groep } from './instellingen/Formulier';
 import { KopieerDagdeel } from './instellingen/Kopieren';
 import { LokaalOpCode } from './instellingen/LokaalOpCode';
+import { useBlokDoelgroepen } from './instellingen/BlokDoelgroepen';
 import { DoelgroepenNaElkaar } from './instellingen/DoelgroepenNaElkaar';
 import { MomentDoelgroepen } from './instellingen/MomentDoelgroepen';
 import { ProgrammaRooster } from './instellingen/ProgrammaRooster';
@@ -115,6 +116,9 @@ const beginTab = (): Tab => {
   return TABS.some((t) => t.id === h) ? (h as Tab) : 'sessies';
 };
 
+const GEEN: Rij[] = [];
+const GEEN_SELECTIES = {};
+
 /** Subtabblad in Momenten voor het rooster met de programma's per moment (geen geldige doelgroep-id). */
 const PROGRAMMAS = '__programmas';
 
@@ -126,7 +130,7 @@ export function Instellingen({ evenementId, naVerandering }: { evenementId: stri
   const [melding, setMelding] = useState<{ soort: 'ok' | 'fout'; tekst: ReactNode } | null>(null);
   const [kopie, setKopie] = useState<{ dagdeel: Rij; dag: Rij } | null>(null);
   const [opCode, setOpCode] = useState<Rij | null>(null);
-  // Subtabblad in Momenten: '' = de momenten zelf, PROGRAMMAS = het rooster per moment, anders de id van een doelgroep.
+  // Subtabblad in Momenten: '' = de momenten en tijdsblokken zelf (subtabblad Tijdsblokken), PROGRAMMAS = het rooster per moment, anders de id van een doelgroep.
   const [momentGroep, setMomentGroep] = useState('');
 
   const laad = useCallback(() => {
@@ -147,6 +151,13 @@ export function Instellingen({ evenementId, naVerandering }: { evenementId: stri
   }, [laad, naVerandering]);
 
   const wijz = useWijzigingen(data?.schema as Schema, herlaad);
+  const blokGroepen = useBlokDoelgroepen({
+    doelgroepen: data?.doelgroepen ?? GEEN,
+    dagen: data?.dagen ?? GEEN,
+    selecties: data?.doelgroepMomenten ?? GEEN_SELECTIES,
+    kanSchrijven: !!data?.kanSchrijven,
+    onKlaar: herlaad,
+  });
 
   // Niet weggaan met wijzigingen die nog in de tabellen staan.
   useEffect(() => {
@@ -267,7 +278,7 @@ export function Instellingen({ evenementId, naVerandering }: { evenementId: stri
       {tab === 'momenten' && data.doelgroepen.length > 0 && (
         <div className="d-tabs d-tabs--fiche it-subtabs" role="tablist" aria-label="Doelgroep">
           <button type="button" role="tab" aria-selected={momentGroep === ''} className={momentGroep === '' ? 'actief' : undefined} onClick={() => setMomentGroep('')}>
-            Alle doelgroepen
+            Tijdsblokken
           </button>
           {data.doelgroepen.length >= 2 && (
             <button type="button" role="tab" aria-selected={momentGroep === PROGRAMMAS} className={momentGroep === PROGRAMMAS ? 'actief' : undefined} onClick={() => setMomentGroep(PROGRAMMAS)}>
@@ -319,6 +330,14 @@ export function Instellingen({ evenementId, naVerandering }: { evenementId: stri
 
       {tab === 'momenten' && momentGroep === '' && (
         <>
+          {data.doelgroepen.length > 0 && (
+            <p className="d-klein">
+              In de kolom <strong>Doelgroepen</strong> vink je aan welke doelgroepen een tijdsblok zien; dat bewaart meteen en
+              is hetzelfde als de vinkjes in <strong>Programma's</strong>. Een nieuw tijdsblok krijgt de doelgroepen van het
+              laatste tijdsblok in hetzelfde moment.
+            </p>
+          )}
+          {blokGroepen.fout && <Melding soort="let-op">{blokGroepen.fout}</Melding>}
           {data.dagen.length === 0 ? (
             <Melding>Er zijn nog geen dagen. Voeg er eerst een toe op het tabblad <strong>Dagen</strong>.</Melding>
           ) : (
@@ -344,7 +363,7 @@ export function Instellingen({ evenementId, naVerandering }: { evenementId: stri
                     key={dd.dagdeel_id}
                     soort="tijdsblok"
                     rijen={dd.tijdsblokken}
-                    kolommen={TIJDSBLOK_KOLOMMEN}
+                    kolommen={data.doelgroepen.length ? [...TIJDSBLOK_KOLOMMEN, { kop: 'Doelgroepen', breedte: '16em', cel: blokGroepen.cel(dd) }] : TIJDSBLOK_KOLOMMEN}
                     gemeen={gemeen}
                     wijz={wijz}
                     ouderId={dd.dagdeel_id}
