@@ -50,6 +50,14 @@ export function MomentKiezer({ evenement, gekozen, onWijzig, fout, toonSessiekeu
     if (automatisch && !(gekozen.length === 1 && gekozen[0] === automatisch.id)) onWijzig([automatisch.id]);
   }, [automatisch?.id, gekozen.join(',')]);
   if (automatisch) return null;
+  // Niets te kiezen (bv. bij één moment voor alle doelgroepen: geen moment dat elke doelgroep heeft). Zeg dat, in plaats van een lege stap.
+  if (alleDagdelen.length === 0) {
+    return (
+      <div className="melding melding--waarschuwing" role="alert" id={`veld-${prefix}dagdelen`}>
+        Er is op dit moment geen moment om te kiezen. Neem contact op met de organisatie.
+      </div>
+    );
+  }
 
   return (
     <fieldset className={`veld${fout ? ' veld--fout' : ''}`} id={`veld-${prefix}dagdelen`} aria-describedby={fout ? `${prefix}dagdelen-fout` : undefined}>

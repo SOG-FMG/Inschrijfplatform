@@ -37,7 +37,8 @@ export async function registreer(env: Env, slug: string, invoer: RegistratieInvo
 
   const e = await db
     .prepare(
-      `select evenement_id, titel, contact_email, inschrijving_vanaf, inschrijving_tot, max_dagdelen, deelnemer_type, doelgroepen_na_elkaar, doelgroepen_dubbel, moment_samen
+      // select *: een kolom die op een installatie nog niet gemigreerd is (bv. moment_samen), komt dan als undefined door in plaats van de query te breken.
+      `select *
        from evenementen where slug = ? and status = 'gepubliceerd'`,
     )
     .bind(slug)
