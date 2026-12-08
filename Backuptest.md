@@ -51,6 +51,14 @@ npx wrangler d1 export inschrijvingen-db --remote --output "$map\fmg-naar-test.s
 De databank is tijdens de export even onbereikbaar (enkele seconden). Kies daarom een rustig moment.
 Een paar MB is normaal: het is tekst, zonder bestanden of logo's.
 
+Zet de export daarna in een volgorde die zich laat importeren (eerst alle tabellen, dan de rijen). Zonder deze
+stap stopt de import met **no such table: main.contacten**: de export schrijft de rijen van een tabel soms vóór een
+tabel waarnaar ze verwijzen.
+
+```powershell
+python -I ..\..\orden_d1_export.py "$map\fmg-naar-test.sql" "$map\fmg-naar-test-geordend.sql"
+```
+
 ### 3. Test leegmaken
 
 De export maakt zelf de tabellen aan; in een databank die al tabellen heeft, mislukt de import. Daarom test
@@ -75,9 +83,10 @@ De volgorde is belangrijk: **eerst importeren**. Deploy je eerst, dan maakt de d
 mislukt de import daarna.
 
 ```powershell
-npx wrangler d1 execute inschrijvingen-db-test --remote --env test --file "$map\fmg-naar-test.sql"
+npx wrangler d1 execute inschrijvingen-db-test --remote --env test --file "$map\fmg-naar-test-geordend.sql"
 ```
 
+Mislukt de import, dan blijft de databank leeg (wrangler draait alles terug): je mag het gewoon opnieuw proberen.
 In de uitvoer moet `inschrijvingen-db-test (<het nieuwe id>)` staan. Daarna:
 
 ```powershell
@@ -129,7 +138,7 @@ Collega's die in test moeten, nodig je daarna uit vanuit het dashboard van test.
 ### 7. Opruimen
 
 - Zet de gewijzigde `wrangler.toml` (nieuw id van test) mee in je volgende commit.
-- Het exportbestand bevat persoonsgegevens. Het staat buiten OneDrive en git; verwijder het als je het niet meer
+- De exportbestanden (gewoon en geordend) bevatten persoonsgegevens. Het staat buiten OneDrive en git; verwijder het als je het niet meer
   nodig hebt.
 
 ## Daarna: FMG publiceren
@@ -149,5 +158,6 @@ Dat neemt eerst een back-up van FMG, voert de migraties uit en pusht pas daarna.
 | `Authentication error [code: 10000]` met account `29a6b847…` | wrangler onthoudt nog het account van Wispelberg | stap 1: de `wrangler-account.json` in `backend` én `frontend` wissen |
 | `The database … could not be found [code: 7404]` | `wrangler.toml` wijst nog naar het oude id | stap 4 |
 | `No environment found … "tes"` / `Required Worker name missing` | tikfout in `--env`, of niet in de map `backend` | `--env test`, vanuit `inschrijvingsplatform\backend` |
+| `no such table: main.contacten` (of een andere tabel) bij de import | de export staat niet in een importeerbare volgorde | stap 2: `orden_d1_export.py`, en de geordende versie importeren |
 | Test toont geen evenementen | import niet gelukt (of deploy vóór de import) | stap 3 tot 5 opnieuw |
 | `Assertion failed: … async.c` | gekende kleine fout van wrangler op Windows na een fout | negeren |

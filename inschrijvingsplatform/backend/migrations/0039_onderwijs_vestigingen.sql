@@ -2,11 +2,19 @@
 -- Scholenlijst per vestigingsplaats, bij te werken uit de open data van Onderwijs Vlaanderen (zie src/modules/onderwijs).
 -- Eén school (instellingsnummer) kan meerdere vestigingsplaatsen hebben; de oude unieke sleutel op instellingsnummer
 -- moet dus weg. SQLite kan dat enkel door de tabel opnieuw op te bouwen. Andere tabellen verwijzen naar school_id
--- (zonder cascade); defer_foreign_keys laat die controle wachten tot de nieuwe tabel onder dezelfde naam staat.
+-- (zonder cascade); defer_foreign_keys laat die controle wachten tot het einde van de migratie.
 -- Bestaande rijen houden hun school_id: bij de eerste update krijgen ze hun vestigingsnummer.
+--
+-- Volgorde is belangrijk. "drop table scholen" telt elke verwijzing (gebruiker, lokaal, deelnemer …) als een
+-- openstaande fout. Enkel rijen invoegen in een tabel die dan al "scholen" heet, telt die fouten weer af; een tabel
+-- onder een andere naam vullen en daarna hernoemen doet dat niet, en dan faalt de migratie zodra er verwijzingen zijn.
+-- Daarom: eerst een kopie, dan de oude tabel weg, de nieuwe onder dezelfde naam, en de rijen uit de kopie terug.
 pragma defer_foreign_keys = true;
 
-create table scholen_nieuw (
+create table scholen_kopie as select * from scholen;
+drop table scholen;
+
+create table scholen (
   school_id         text primary key,
   instellingsnummer integer,                  -- officieel schoolnummer
   vestigingsnummer  integer,                  -- vestigingsplaats binnen die school (null = nog niet gekoppeld)
@@ -25,13 +33,12 @@ create table scholen_nieuw (
   unique (instellingsnummer, vestigingsnummer)
 );
 
-insert into scholen_nieuw (school_id, instellingsnummer, naam, onderwijsnet, postcode, gemeente, actief, zoektekst)
+insert into scholen (school_id, instellingsnummer, naam, onderwijsnet, postcode, gemeente, actief, zoektekst)
 select school_id, instellingsnummer, naam, onderwijsnet, postcode, gemeente, actief,
        lower(trim(naam || ' ' || coalesce(gemeente, '') || ' ' || coalesce(postcode, '')))
-from scholen;
+from scholen_kopie;
 
-drop table scholen;
-alter table scholen_nieuw rename to scholen;
+drop table scholen_kopie;
 
 create index scholen_postcode on scholen (actief, postcode);
 
