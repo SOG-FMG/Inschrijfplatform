@@ -96,7 +96,7 @@ preview_urls = false
 [[env.test.d1_databases]]
 binding = "DB"
 database_name = "inschrijvingen-db-test"
-database_id = "203fb0ec-2009-49ab-90be-22c8f4788baf"
+database_id = "a4a49357-3187-45c7-aa3d-c02540038930"
 migrations_dir = "migrations"
 
 [[env.test.r2_buckets]]
