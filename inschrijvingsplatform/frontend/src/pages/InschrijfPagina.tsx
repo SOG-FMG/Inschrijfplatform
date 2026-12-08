@@ -146,7 +146,13 @@ export function InschrijfPagina({ slug }: { slug: string }) {
   const tekst = (sleutel: string, standaard: string) => evenement?.teksten?.[sleutel] || standaard;
 
   const naElkaar = !!evenement?.doelgroepenNaElkaar && (evenement?.doelgroepen.length ?? 0) >= 2;
+  // Eén moment voor alle doelgroepen: het moment staat in f.dagdelen (stap Moment) en geldt voor elke doelgroep.
+  const samen = naElkaar && !!evenement?.momentSamen;
   const groepKeuze = (id: string): GroepKeuze => f.reeks[id] ?? LEEG_GROEP;
+  /** De momenten van een doelgroep: het gedeelde moment, of wat ze zelf koos. */
+  const momentVan = (id: string) => (samen ? f.dagdelen : groepKeuze(id).dagdelen);
+  /** De eerste stap van een doelgroep (na elkaar): na Gegevens, en na Moment als dat gedeeld is. */
+  const groepStart = samen ? 2 : 1;
   const zetExtra = (id: string, lijst: ExtraPersoon[]) => setF((oud) => ({ ...oud, extra: { ...oud.extra, [id]: lijst } }));
   const zetGroep = (id: string, deel: Partial<GroepKeuze>) =>
     setF((oud) => ({ ...oud, reeks: { ...oud.reeks, [id]: { ...(oud.reeks[id] ?? LEEG_GROEP), ...deel } } }));
@@ -178,15 +184,17 @@ export function InschrijfPagina({ slug }: { slug: string }) {
   const metExtra = !naElkaar && doelgroep?.personenModus === 'extra';
   const basis = keuzeBlokken.length > 0 || stap < 2 ? ['Gegevens', 'Moment', 'Keuzes'] : ['Gegevens', 'Moment'];
   const soorten: string[] = naElkaar
-    ? ['Gegevens', ...evenement!.doelgroepen.map(() => 'Doelgroep'), 'Controleren']
+    ? ['Gegevens', ...(samen ? ['Moment'] : []), ...evenement!.doelgroepen.map(() => 'Doelgroep'), 'Controleren']
     : [...basis, ...(metExtra ? ['Extra'] : []), 'Controleren'];
-  const stappen = naElkaar ? ['Gegevens', ...evenement!.doelgroepen.map((g) => g.naam), 'Controleren'] : soorten.map((x) => (x === 'Extra' ? 'Extra personen' : x));
+  const stappen = naElkaar
+    ? ['Gegevens', ...(samen ? ['Moment'] : []), ...evenement!.doelgroepen.map((g) => g.naam), 'Controleren']
+    : soorten.map((x) => (x === 'Extra' ? 'Extra personen' : x));
   const stapNaam = soorten[stap];
   /** De doelgroep waar de huidige stap over gaat (enkel na elkaar). */
-  const stapGroep = naElkaar && stapNaam === 'Doelgroep' ? evenement!.doelgroepen[stap - 1] : undefined;
+  const stapGroep = naElkaar && stapNaam === 'Doelgroep' ? evenement!.doelgroepen[stap - groepStart] : undefined;
   /** Momenten die bij een andere doelgroep gekozen zijn; die kan je hier niet nog eens kiezen (tenzij het evenement dat toelaat). */
   const elders = (groepId: string): Record<string, string> => {
-    if (!naElkaar || evenement?.doelgroepenDubbel) return {};
+    if (!naElkaar || samen || evenement?.doelgroepenDubbel) return {};
     const uit: Record<string, string> = {};
     for (const g of evenement!.doelgroepen) {
       if (g.id === groepId) continue;
@@ -305,9 +313,9 @@ export function InschrijfPagina({ slug }: { slug: string }) {
     if (naam === 'Doelgroep' && stapGroep) {
       valideerExtras(stapGroep, fo);
       const eigen = groepKeuze(stapGroep.id);
-      if (eigen.dagdelen.length === 0) fo.dagdelen = 'Kies een moment.';
+      if (!samen && eigen.dagdelen.length === 0) fo.dagdelen = 'Kies een moment.';
       else if (eigen.dagdelen.some((dd) => elders(stapGroep.id)[dd])) fo.dagdelen = 'Een van deze momenten koos je al bij een ander onderdeel. Kies een ander moment.';
-      for (const tb of keuzeBlokkenVoor(stapGroep, stapGroep.id, eigen.dagdelen)) {
+      for (const tb of keuzeBlokkenVoor(stapGroep, stapGroep.id, momentVan(stapGroep.id))) {
         const k = eigen.keuzes[tb.id];
         if (k === undefined || (tb.verplicht && k === '')) fo[tb.id] = `Maak een keuze voor ${tb.naam.toLowerCase()}.`;
       }
@@ -339,9 +347,10 @@ export function InschrijfPagina({ slug }: { slug: string }) {
 
   // Na elkaar bestaan 'Moment' en 'Keuzes' niet apart: dan gaan we naar de stap van de doelgroep (of de eerste).
   const gaNaar = (naam: string, doelgroepId?: string) => {
+    if (naElkaar && samen && naam === 'Moment') return setStap(1);
     if (naElkaar && (naam === 'Moment' || naam === 'Keuzes')) {
       const i = Math.max(evenement!.doelgroepen.findIndex((g) => g.id === doelgroepId), 0);
-      return setStap(i + 1);
+      return setStap(i + groepStart);
     }
     setStap(Math.max(soorten.indexOf(naam), 0));
   };
@@ -362,8 +371,9 @@ export function InschrijfPagina({ slug }: { slug: string }) {
     const reeks = naElkaar
       ? evenement.doelgroepen.map((g) => {
           const eigen = groepKeuze(g.id);
+          const moment = momentVan(g.id);
           return {
-            doelgroepId: g.id, dagdelen: eigen.dagdelen, sessies: sessiesVan(keuzeBlokkenVoor(g, g.id, eigen.dagdelen), eigen.keuzes),
+            doelgroepId: g.id, dagdelen: moment, sessies: sessiesVan(keuzeBlokkenVoor(g, g.id, moment), eigen.keuzes),
             aantal: aantalVan(g, g.id), extra: extraVan(g, g.id),
           };
         })
@@ -579,7 +589,7 @@ export function InschrijfPagina({ slug }: { slug: string }) {
           {stapNaam === 'Gegevens' && tekst('gegevens_titel', leerling ? 'Over jou en je kind' : 'Je gegevens')}
           {stapNaam === 'Moment' && tekst('moment_titel', 'Kies je moment')}
           {stapNaam === 'Extra' && doelgroep && `Extra ${doelgroep.personenNoemer?.trim() || 'personen'} inschrijven`}
-          {stapNaam === 'Doelgroep' && stapGroep && `${stapGroep.naam}: kies je moment`}
+          {stapNaam === 'Doelgroep' && stapGroep && (samen ? `${stapGroep.naam}: je programma` : `${stapGroep.naam}: kies je moment`)}
           {stapNaam === 'Keuzes' && tekst('keuzes_titel', 'Stel je programma samen')}
           {stapNaam === 'Controleren' && 'Controleer en verstuur'}
         </h2>
@@ -662,8 +672,12 @@ export function InschrijfPagina({ slug }: { slug: string }) {
 
         {stapNaam === 'Moment' && (
           <>
+            {samen && (
+              <p className="info">Dit moment geldt voor {evenement.doelgroepen.map((g) => g.naam).join(' en ')}. Daarna kies je per onderdeel het programma.</p>
+            )}
             <MomentKiezer evenement={evenement} gekozen={f.dagdelen} fout={fouten.dagdelen} doelgroepId={f.doelgroepId}
-              toonSessiekeuzeInfo={!doelgroep || doelgroep.sessiekeuze}
+              doelgroepIds={samen ? evenement.doelgroepen.map((g) => g.id) : undefined}
+              toonSessiekeuzeInfo={samen ? evenement.doelgroepen.some((g) => g.sessiekeuze) : !doelgroep || doelgroep.sessiekeuze}
               onWijzig={(d) => { wijzig('dagdelen', d); setMelding(null); }} />
             {doelgroep?.personenModus === 'aantal' && (
               <AantalVeld id="veld-aantal" groep={doelgroep} waarde={f.aantal[doelgroep.id] ?? 0}
@@ -679,25 +693,31 @@ export function InschrijfPagina({ slug }: { slug: string }) {
 
         {stapNaam === 'Doelgroep' && stapGroep && (() => {
           const eigen = groepKeuze(stapGroep.id);
-          const blokken = keuzeBlokkenVoor(stapGroep, stapGroep.id, eigen.dagdelen);
+          const moment = momentVan(stapGroep.id);
+          const blokken = keuzeBlokkenVoor(stapGroep, stapGroep.id, moment);
           return (
             <>
               {stappen.length > 2 && (
                 <p className="info">
                   Je schrijft je in voor {evenement.doelgroepen.length} onderdelen na elkaar: {evenement.doelgroepen.map((g) => g.naam).join(', ')}.
-                  Dit is onderdeel {stap} van {evenement.doelgroepen.length}.
+                  Dit is onderdeel {stap - groepStart + 1} van {evenement.doelgroepen.length}.
                 </p>
               )}
               {stapGroep.beschrijving && <p className="intro">{stapGroep.beschrijving}</p>}
-              <MomentKiezer evenement={evenement} gekozen={eigen.dagdelen} fout={fouten.dagdelen} doelgroepId={stapGroep.id}
-                alGekozenBij={elders(stapGroep.id)}
-                toonSessiekeuzeInfo={stapGroep.sessiekeuze}
-                onWijzig={(d) => { zetGroep(stapGroep.id, { dagdelen: d }); setMelding(null); setFouten((o) => ({ ...o, dagdelen: '' })); }} />
+              {!samen && (
+                <MomentKiezer evenement={evenement} gekozen={eigen.dagdelen} fout={fouten.dagdelen} doelgroepId={stapGroep.id}
+                  alGekozenBij={elders(stapGroep.id)}
+                  toonSessiekeuzeInfo={stapGroep.sessiekeuze}
+                  onWijzig={(d) => { zetGroep(stapGroep.id, { dagdelen: d }); setMelding(null); setFouten((o) => ({ ...o, dagdelen: '' })); }} />
+              )}
+              {samen && blokken.length === 0 && (stapGroep.personenModus ?? 'geen') === 'geen' && (
+                <p className="info">Voor {stapGroep.naam} valt op dit moment niets te kiezen. Klik op Volgende.</p>
+              )}
               {blokken.length > 0 && (
                 <>
                   <p className="info">{tekst('keuzes_info', 'Een gekozen lesje kan je maar één keer volgen. Volzette onderdelen kan je niet meer kiezen.')}</p>
                   {evenement.dagen.flatMap((dag) =>
-                    dag.dagdelen.filter((dd) => eigen.dagdelen.includes(dd.id)).map((dd) => (
+                    dag.dagdelen.filter((dd) => moment.includes(dd.id)).map((dd) => (
                       <SessieKiezer key={dd.id} dagNaam={dag.naam} dagdeel={dd} doelgroepId={stapGroep.id} geenKeuzeTekst={evenement.teksten?.geen_keuze}
                         sessiekeuze={dag.sessiekeuzeOpen && stapGroep.sessiekeuze}
                         keuzes={eigen.keuzes} fouten={fouten} volzetGemeld={volzetGemeld}
@@ -748,12 +768,13 @@ export function InschrijfPagina({ slug }: { slug: string }) {
             {naElkaar ? (
               evenement.doelgroepen.map((g, i) => {
                 const eigen = groepKeuze(g.id);
-                const p = programmaVan(g, g.id, eigen.dagdelen, eigen.keuzes);
+                const p = programmaVan(g, g.id, momentVan(g.id), eigen.keuzes);
                 return (
                   <div key={g.id}>
                     <h4 className="groepstitel">{g.naam}</h4>
                     <Overzicht momenten={p.momenten} keuzes={p.keuzes} />
-                    <button type="button" className="link-knop" onClick={() => setStap(i + 1)}>Moment of keuzes wijzigen</button>
+                    {samen && i === 0 && <button type="button" className="link-knop" onClick={() => setStap(1)}>Moment wijzigen</button>}
+                    <button type="button" className="link-knop" onClick={() => setStap(i + groepStart)}>{samen ? 'Keuzes wijzigen' : 'Moment of keuzes wijzigen'}</button>
                   </div>
                 );
               })

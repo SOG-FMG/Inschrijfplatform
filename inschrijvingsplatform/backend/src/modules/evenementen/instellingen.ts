@@ -80,6 +80,8 @@ export const SCHEMA: Record<Soort, Definitie> = {
         hulp: 'Het formulier loopt alle doelgroepen na elkaar af, als één inschrijving. Kan pas bij minstens twee doelgroepen.' },
       { naam: 'doelgroepen_dubbel', label: 'Zelfde moment bij meerdere doelgroepen', type: 'jaNee', standaard: false,
         hulp: 'Enkel bij doelgroepen na elkaar. Uit: een moment dat al bij een doelgroep gekozen is, staat bij de volgende grijs. Aan: de deelnemer mag het ook bij een tweede doelgroep kiezen en telt dan twee keer mee.' },
+      { naam: 'moment_samen', label: 'Eén moment voor alle doelgroepen', type: 'jaNee', standaard: false,
+        hulp: 'Enkel bij doelgroepen na elkaar. Het formulier vraagt het moment één keer, en dat geldt voor elke doelgroep. Daarna kiest elke doelgroep enkel nog in haar eigen programma (de tijdsblokken van die doelgroep). Telt in de capaciteit van het moment één keer per doelgroep.' },
       { naam: 'moment_automatisch', label: 'Eén moment per doelgroep vanzelf kiezen', type: 'jaNee', standaard: false,
         hulp: 'Heeft een doelgroep (via “Een eigen keuze” bij Doelgroepen) maar één moment om uit te kiezen, dan wordt dat moment vanzelf gekozen en vraagt het formulier er niet naar. Uit = de deelnemer bevestigt het moment altijd zelf.' },
       { naam: 'deelnemer_type', label: 'Deelnemers', type: 'keuze', verplicht: true, standaard: 'leerling',

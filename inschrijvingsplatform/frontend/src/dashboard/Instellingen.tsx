@@ -7,6 +7,7 @@ import { KopieerDagdeel } from './instellingen/Kopieren';
 import { LokaalOpCode } from './instellingen/LokaalOpCode';
 import { DoelgroepenNaElkaar } from './instellingen/DoelgroepenNaElkaar';
 import { MomentDoelgroepen } from './instellingen/MomentDoelgroepen';
+import { ProgrammaRooster } from './instellingen/ProgrammaRooster';
 import { Sessies } from './instellingen/Sessies';
 import { Tabel, type Kolom } from './instellingen/Tabel';
 import { type Gemeen, type Opties, type Rij, type Schema, useWijzigingen } from './instellingen/velden';
@@ -37,7 +38,7 @@ type Tab = (typeof TABS)[number]['id'];
 /** Het evenement heeft veel velden; wat je zelden aanraakt begint ingeklapt. */
 const EVENEMENT_GROEPEN: Groep[] = [
   { titel: 'Het evenement', velden: ['titel', 'slug', 'status', 'type_evenement', 'organisator', 'start_datum', 'eind_datum', 'omschrijving'] },
-  { titel: 'Inschrijven', velden: ['inschrijving_vanaf', 'inschrijving_tot', 'deelnemer_type', 'max_dagdelen', 'leerjaar_opties', 'voorinschrijving', 'doelgroepen_na_elkaar', 'doelgroepen_dubbel', 'moment_automatisch'] },
+  { titel: 'Inschrijven', velden: ['inschrijving_vanaf', 'inschrijving_tot', 'deelnemer_type', 'max_dagdelen', 'leerjaar_opties', 'voorinschrijving', 'doelgroepen_na_elkaar', 'doelgroepen_dubbel', 'moment_samen', 'moment_automatisch'] },
   { titel: 'Teksten op het formulier', velden: ['tekst_gegevens_titel', 'tekst_doelgroep_vraag', 'tekst_moment_titel', 'tekst_moment_vraag', 'tekst_keuzes_titel', 'tekst_keuzes_info', 'tekst_geen_keuze', 'tekst_bevestiging', 'tekst_privacy_akkoord'], dicht: true },
   { titel: 'Contact, privacy en bewaren', velden: ['contact_email', 'privacy_tekst', 'bewaartermijn_dagen'], dicht: true },
   { titel: 'Huisstijl op het formulier', velden: ['logo', 'logo_hoogte', 'icoon', 'kleur_primair', 'kleur_accent'], dicht: true },
@@ -114,6 +115,9 @@ const beginTab = (): Tab => {
   return TABS.some((t) => t.id === h) ? (h as Tab) : 'sessies';
 };
 
+/** Subtabblad in Momenten voor het rooster met de programma's per moment (geen geldige doelgroep-id). */
+const PROGRAMMAS = '__programmas';
+
 // ---------------------------------------------------------------------------
 export function Instellingen({ evenementId, naVerandering }: { evenementId: string; naVerandering: () => void }) {
   const [data, setData] = useState<any>(null);
@@ -122,7 +126,7 @@ export function Instellingen({ evenementId, naVerandering }: { evenementId: stri
   const [melding, setMelding] = useState<{ soort: 'ok' | 'fout'; tekst: ReactNode } | null>(null);
   const [kopie, setKopie] = useState<{ dagdeel: Rij; dag: Rij } | null>(null);
   const [opCode, setOpCode] = useState<Rij | null>(null);
-  // Subtabblad in Momenten: '' = de momenten zelf, anders de id van een doelgroep.
+  // Subtabblad in Momenten: '' = de momenten zelf, PROGRAMMAS = het rooster per moment, anders de id van een doelgroep.
   const [momentGroep, setMomentGroep] = useState('');
 
   const laad = useCallback(() => {
@@ -265,6 +269,11 @@ export function Instellingen({ evenementId, naVerandering }: { evenementId: stri
           <button type="button" role="tab" aria-selected={momentGroep === ''} className={momentGroep === '' ? 'actief' : undefined} onClick={() => setMomentGroep('')}>
             Alle doelgroepen
           </button>
+          {data.doelgroepen.length >= 2 && (
+            <button type="button" role="tab" aria-selected={momentGroep === PROGRAMMAS} className={momentGroep === PROGRAMMAS ? 'actief' : undefined} onClick={() => setMomentGroep(PROGRAMMAS)}>
+              Programma's
+            </button>
+          )}
           {(data.doelgroepen as Rij[]).map((g) => (
             <button
               key={String(g.doelgroep_id)}
@@ -280,7 +289,19 @@ export function Instellingen({ evenementId, naVerandering }: { evenementId: stri
         </div>
       )}
 
-      {tab === 'momenten' && momentGroep !== '' && (() => {
+      {tab === 'momenten' && momentGroep === PROGRAMMAS && (
+        <ProgrammaRooster
+          // Na bewaren of een wijziging elders opnieuw beginnen van wat in de databank staat.
+          key={JSON.stringify([data.doelgroepMomenten, (data.doelgroepen as Rij[]).map((g) => [g.momenten_modus, g.volgt_doelgroep_id])])}
+          doelgroepen={data.doelgroepen}
+          dagen={data.dagen}
+          selecties={data.doelgroepMomenten ?? {}}
+          gemeen={gemeen}
+          onKlaar={herlaad}
+        />
+      )}
+
+      {tab === 'momenten' && momentGroep !== '' && momentGroep !== PROGRAMMAS && (() => {
         const g = (data.doelgroepen as Rij[]).find((d) => d.doelgroep_id === momentGroep);
         if (!g) return <Melding>Deze doelgroep bestaat niet meer.</Melding>;
         return (

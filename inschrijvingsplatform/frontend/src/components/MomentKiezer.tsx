@@ -9,6 +9,8 @@ interface Props {
   toonSessiekeuzeInfo: boolean;
   /** Gekozen doelgroep: een moment dat niet voor haar bedoeld is, wordt niet getoond. */
   doelgroepId: string;
+  /** Eén moment voor meerdere doelgroepen: enkel momenten die voor elk van deze doelgroepen bedoeld zijn. */
+  doelgroepIds?: string[];
   /** Momenten die al bij een andere doelgroep gekozen zijn (dagdeel-id → naam van die doelgroep): grijs en niet te kiezen. */
   alGekozenBij?: Record<string, string>;
   /** Voorvoegsel voor namen en id's, als er meer personen tegelijk op het scherm staan (extra personen). */
@@ -27,9 +29,10 @@ export function plaatsenTekst(vrij: number | null, capaciteit: number | null): s
 }
 
 /** Keuze van dag + dagdeel. Eén keuze (rondjes) of meerdere (vinkjes) volgens maxDagdelen. */
-export function MomentKiezer({ evenement, gekozen, onWijzig, fout, toonSessiekeuzeInfo, doelgroepId, alGekozenBij, prefix = '' }: Props) {
+export function MomentKiezer({ evenement, gekozen, onWijzig, fout, toonSessiekeuzeInfo, doelgroepId, doelgroepIds, alGekozenBij, prefix = '' }: Props) {
   const meerdere = evenement.maxDagdelen > 1;
-  const dagdelenVan = (dag: Evenement['dagen'][number]) => dag.dagdelen.filter((dd) => voorDoelgroep(dd.doelgroepen, doelgroepId));
+  const groepen = doelgroepIds ?? [doelgroepId];
+  const dagdelenVan = (dag: Evenement['dagen'][number]) => dag.dagdelen.filter((dd) => groepen.every((g) => voorDoelgroep(dd.doelgroepen, g)));
 
   const wissel = (id: string) => {
     if (!meerdere) return onWijzig([id]);

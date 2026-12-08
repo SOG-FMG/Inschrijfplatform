@@ -24,7 +24,8 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
 $Backend = Join-Path $PSScriptRoot 'inschrijvingsplatform\backend'
-# PowerShell kent geen --backup; dat komt in $Rest terecht.
+# PowerShell kent geen --backup; dat komt in $Rest terecht. Zonder extra opties is $Rest leeg of $null.
+$Rest = @($Rest | Where-Object { $_ })
 if ($Rest | Where-Object { $_ -in @('--backup', '/backup') }) { $Backup = $true }
 $Onbekend = @($Rest | Where-Object { $_ -notin @('--backup', '/backup') })
 if ($Onbekend.Count -gt 0) { Write-Host "X   Onbekende optie: $($Onbekend -join ' '). Gebruik: .\publiceer.ps1 <naam> [--backup]" -ForegroundColor Red; exit 1 }

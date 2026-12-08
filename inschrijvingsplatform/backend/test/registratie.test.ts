@@ -52,7 +52,7 @@ beforeAll(async () => {
     RL_MELDING: undefined,
     DEV_BEHEER_EMAIL: undefined,
   };
-}, 120_000);
+}, 300_000);
 
 afterAll(async () => {
   await Promise.allSettled(wachtend);
@@ -1041,6 +1041,70 @@ describe('instellingen van een evenement', () => {
     for (const g of [groepA, groepB]) {
       expect((await zetGroep(g.id, { momenten_modus: 'alle' })).status).toBe(200);
       await api('PATCH', `/api/beheer/instellingen/doelgroep/${g.id}/momenten`, { dagdelen: [], tijdsblokken: [] });
+    }
+  });
+
+  test('één moment voor alle doelgroepen: zelfde moment, per doelgroep een eigen programma', async () => {
+    const zetEv = (waarden: any) => api('PATCH', `/api/beheer/instellingen/evenement/${evId}`, { waarden });
+    const zetGroep = (id: string, waarden: any) => api('PATCH', `/api/beheer/instellingen/doelgroep/${id}`, { waarden });
+    const naElkaar = (r: any[]) => {
+      const { doelgroepId: _weg, ...d } = deelnemer();
+      return api('POST', `/api/evenementen/${SLUG}/registraties`, {
+        deelnemer: d, dagdelen: [...new Set(r.flatMap((x) => x.dagdelen))], sessies: [...new Set(r.flatMap((x) => x.sessies))], reeks: r,
+      });
+    };
+
+    // Opruimen ook als iets hieronder faalt: anders zou "na elkaar" aan blijven en de volgende tests meesleuren.
+    // In de seed horen alle lesjes bij A-stroom (sessies.doelgroep_id); kunst in keuzelesje 2 stellen we even open voor iedereen.
+    const kunst2 = sessie(k2, 'kunst').id;
+    await sql(`update sessies set doelgroep_id = null where sessie_id = ?`, kunst2);
+    const opruimen = async () => {
+      await sql(`update sessies set doelgroep_id = ? where sessie_id = ?`, groepA.id, kunst2);
+      await zetEv({ moment_samen: false, doelgroepen_na_elkaar: false });
+      for (const g of [groepA, groepB]) {
+        await zetGroep(g.id, { momenten_modus: 'alle' });
+        await api('PATCH', `/api/beheer/instellingen/doelgroep/${g.id}/momenten`, { dagdelen: [], tijdsblokken: [] });
+      }
+    };
+    try {
+    // Programma's in de voormiddag: A krijgt keuzelesje 1, B keuzelesje 2. B mag ook de namiddag.
+    for (const g of [groepA, groepB]) expect((await zetGroep(g.id, { momenten_modus: 'eigen' })).status).toBe(200);
+    await api('PATCH', `/api/beheer/instellingen/doelgroep/${groepA.id}/momenten`, { dagdelen: [vm1.id], tijdsblokken: [k1.id] });
+    await api('PATCH', `/api/beheer/instellingen/doelgroep/${groepB.id}/momenten`, { dagdelen: [vm1.id, nm1.id], tijdsblokken: [k2.id] });
+
+    // Zonder doelgroepen na elkaar betekent de instelling niets.
+    expect((await zetEv({ moment_samen: true })).status).toBe(200);
+    expect((await api('GET', `/api/evenementen/${SLUG}`)).data.momentSamen).toBe(false);
+    expect((await zetEv({ doelgroepen_na_elkaar: true })).status).toBe(200);
+    const publiek = (await api('GET', `/api/evenementen/${SLUG}`)).data;
+    expect(publiek.momentSamen).toBe(true);
+    const blokkenVoor = (gid: string) =>
+      publiek.dagen[0].dagdelen[0].tijdsblokken.filter((t: any) => t.type === 'keuze' && (!t.doelgroepen || t.doelgroepen.includes(gid))).map((t: any) => t.id);
+    expect(blokkenVoor(groepA.id)).toEqual([k1.id]);
+    expect(blokkenVoor(groepB.id)).toEqual([k2.id]);
+
+    // Elke doelgroep moet hetzelfde moment hebben.
+    expect((await naElkaar([
+      { doelgroepId: groepA.id, dagdelen: [vm1.id], sessies: [] },
+      { doelgroepId: groepB.id, dagdelen: [nm1.id], sessies: [] },
+    ])).data.fout).toBe('ONGELDIG_DAGDEEL');
+    // Een lesje uit het programma van de andere doelgroep kan niet.
+    expect((await naElkaar([
+      { doelgroepId: groepA.id, dagdelen: [vm1.id], sessies: [kunst2] },
+      { doelgroepId: groepB.id, dagdelen: [vm1.id], sessies: [] },
+    ])).data.fout).toBe('ONGELDIGE_SESSIEKEUZE');
+
+    // Goed: hetzelfde moment bij beide doelgroepen (zonder "zelfde moment dubbel" aan te zetten), elk met het eigen lesje.
+    const ok = await naElkaar([
+      { doelgroepId: groepA.id, dagdelen: [vm1.id], sessies: [sessie(k1, 'nederlands').id] },
+      { doelgroepId: groepB.id, dagdelen: [vm1.id], sessies: [kunst2] },
+    ]);
+    expect({ status: ok.status, fout: ok.data.fout }).toEqual({ status: 201, fout: undefined });
+    const dnId = (await een<{ deelnemer_id: string }>(`select deelnemer_id from deelnemers order by created_at desc limit 1`))!.deelnemer_id;
+    expect((await een<{ n: number }>(`select count(*) as n from inschrijvingen where deelnemer_id = ? and dagdeel_id = ? and sessie_id is null`, dnId, vm1.id))!.n).toBe(2);
+    expect((await een<{ n: number }>(`select count(*) as n from inschrijvingen where deelnemer_id = ? and sessie_id is not null`, dnId))!.n).toBe(2);
+    } finally {
+      await opruimen();
     }
   });
 

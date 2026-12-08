@@ -37,11 +37,11 @@ export async function registreer(env: Env, slug: string, invoer: RegistratieInvo
 
   const e = await db
     .prepare(
-      `select evenement_id, titel, contact_email, inschrijving_vanaf, inschrijving_tot, max_dagdelen, deelnemer_type, doelgroepen_na_elkaar, doelgroepen_dubbel
+      `select evenement_id, titel, contact_email, inschrijving_vanaf, inschrijving_tot, max_dagdelen, deelnemer_type, doelgroepen_na_elkaar, doelgroepen_dubbel, moment_samen
        from evenementen where slug = ? and status = 'gepubliceerd'`,
     )
     .bind(slug)
-    .first<{ evenement_id: string; titel: string; contact_email: string | null; inschrijving_vanaf: string | null; inschrijving_tot: string | null; max_dagdelen: number; deelnemer_type: string; doelgroepen_na_elkaar: number; doelgroepen_dubbel: number }>();
+    .first<{ evenement_id: string; titel: string; contact_email: string | null; inschrijving_vanaf: string | null; inschrijving_tot: string | null; max_dagdelen: number; deelnemer_type: string; doelgroepen_na_elkaar: number; doelgroepen_dubbel: number; moment_samen: number }>();
   if (!e) throw new DbFout('EVENEMENT_NIET_GEVONDEN');
   const nu = Date.now();
   if (!binnen(nu, e.inschrijving_vanaf, e.inschrijving_tot)) throw new DbFout('INSCHRIJVING_GESLOTEN');
@@ -58,6 +58,11 @@ export async function registreer(env: Env, slug: string, invoer: RegistratieInvo
     ? (invoer.reeks ?? [])
     : [{ doelgroepId: d.doelgroepId ?? '', dagdelen: invoer.dagdelen, sessies: invoer.sessies, aantal: invoer.aantal, extra: invoer.extra }];
   if (naElkaar && (delen.length !== groepAantal || new Set(delen.map((x) => x.doelgroepId)).size !== groepAantal)) throw new DbFout('ONGELDIGE_DOELGROEP');
+  // Eén moment voor alle doelgroepen: elke doelgroep moet precies dezelfde momenten hebben (het formulier vraagt ze één keer).
+  // Het moment staat dan bewust bij elke doelgroep, dus de controle op "zelfde moment bij twee doelgroepen" geldt hier niet.
+  const samen = naElkaar && e.moment_samen === 1;
+  const momentSleutel = (x: { dagdelen: string[] }) => [...x.dagdelen].sort().join(',');
+  if (samen && new Set(delen.map(momentSleutel)).size !== 1) throw new DbFout('ONGELDIG_DAGDEEL');
   const extras = delen.flatMap((deel) => (deel.extra ?? []).map((p) => ({ ...p, doelgroepId: deel.doelgroepId })));
   for (const deel of [...delen, ...extras]) {
     if (new Set(deel.dagdelen).size !== deel.dagdelen.length || deel.dagdelen.length === 0 || deel.dagdelen.length > e.max_dagdelen) throw new DbFout('ONGELDIG_AANTAL_DAGDELEN');
@@ -70,7 +75,7 @@ export async function registreer(env: Env, slug: string, invoer: RegistratieInvo
   const sessies = [...new Set([...hoofdSessies, ...extras.flatMap((x) => x.sessies)])];
   // Hetzelfde moment of lesje bij twee doelgroepen mag enkel als het evenement dat toelaat (doelgroepen_dubbel).
   const dubbel = e.doelgroepen_dubbel === 1;
-  if (!dubbel && delen.flatMap((x) => x.dagdelen).length !== hoofdDagdelen.length) throw new DbFout('ZELFDE_MOMENT_DUBBEL');
+  if (!dubbel && !samen && delen.flatMap((x) => x.dagdelen).length !== hoofdDagdelen.length) throw new DbFout('ZELFDE_MOMENT_DUBBEL');
   if (!dubbel && delen.flatMap((x) => x.sessies).length !== hoofdSessies.length) throw new DbFout('ONGELDIGE_SESSIEKEUZE');
 
   const eid = e.evenement_id;

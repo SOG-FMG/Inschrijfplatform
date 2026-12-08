@@ -205,6 +205,12 @@
 .d-info__tekst { margin: 6px 0 0 24px; max-width: 60em; }
 .md-moment { padding: 6px 0 6px 2px; border-top: 1px solid var(--d-rand); }
 .md-blokken { margin: 2px 0 0 26px; display: flex; flex-direction: column; gap: 2px; }
+/* Rooster met de programma's per moment: een kolom per doelgroep, vinkjes in het midden. */
+.pr-moment { margin-top: 16px; }
+.pr-moment h3 { margin: 0 0 6px; }
+.pr-rooster th[scope='row'] { text-align: left; font-weight: normal; }
+.pr-rooster thead th { white-space: nowrap; }
+.pr-cel { text-align: center; }
 
 /* Versie en commit: links uitgelijnd onder Afmelden in de zijbalk. */
 .dash__versie { margin: 0; font-size: .7em; opacity: .6; font-variant-numeric: tabular-nums; }

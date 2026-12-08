@@ -18,12 +18,13 @@ export function DoelgroepenNaElkaar({ evenement, aantalDoelgroepen, gemeen, onKl
 }) {
   const aan = evenement.doelgroepen_na_elkaar === 1 || evenement.doelgroepen_na_elkaar === true;
   const dubbel = evenement.doelgroepen_dubbel === 1 || evenement.doelgroepen_dubbel === true;
+  const samen = evenement.moment_samen === 1 || evenement.moment_samen === true;
   const [uitleg, setUitleg] = useState(false);
   const [bezig, setBezig] = useState(false);
   const [fout, setFout] = useState('');
   const kan = aantalDoelgroepen >= 2;
 
-  const zet = async (waarde: boolean, veld: 'doelgroepen_na_elkaar' | 'doelgroepen_dubbel' = 'doelgroepen_na_elkaar') => {
+  const zet = async (waarde: boolean, veld: 'doelgroepen_na_elkaar' | 'doelgroepen_dubbel' | 'moment_samen' = 'doelgroepen_na_elkaar') => {
     setBezig(true);
     setFout('');
     try {
@@ -58,6 +59,12 @@ export function DoelgroepenNaElkaar({ evenement, aantalDoelgroepen, gemeen, onKl
       </label>
       {aan && (
         <label className="d-keuze d-info__tekst">
+          <input type="checkbox" checked={samen} disabled={!gemeen.kanSchrijven || bezig} onChange={(e) => zet(e.target.checked, 'moment_samen')} />
+          Eén moment voor alle doelgroepen (de ouder kiest het één keer, daarna per doelgroep het programma)
+        </label>
+      )}
+      {aan && !samen && (
+        <label className="d-keuze d-info__tekst">
           <input type="checkbox" checked={dubbel} disabled={!gemeen.kanSchrijven || bezig} onChange={(e) => zet(e.target.checked, 'doelgroepen_dubbel')} />
           Hetzelfde moment mag bij meerdere doelgroepen gekozen worden
         </label>
@@ -76,6 +83,11 @@ export function DoelgroepenNaElkaar({ evenement, aantalDoelgroepen, gemeen, onKl
             Kan enkel bij minstens twee doelgroepen. Delen twee doelgroepen een moment, dan staat dat bij de tweede grijs
             ("al gekozen bij …"). Met <strong>Hetzelfde moment mag bij meerdere doelgroepen gekozen worden</strong> aan kan de
             deelnemer het toch twee keer kiezen; hij of zij telt dan bij beide mee, ook in de capaciteit.
+          </p>
+          <p>
+            <strong>Eén moment voor alle doelgroepen:</strong> bv. ouder en kind komen samen. Het formulier vraagt het moment één keer
+            (enkel momenten die elke doelgroep heeft), en daarna per doelgroep haar eigen programma. Welke tijdsblokken bij welke doelgroep
+            horen, stel je in onder <strong>Programma's</strong>. In de capaciteit van het moment telt elke doelgroep één keer.
           </p>
         </div>
       )}
