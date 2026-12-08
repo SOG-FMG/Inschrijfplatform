@@ -19,6 +19,23 @@ export async function call<T>(pad: string, init?: { method?: string; body?: unkn
   return data as T;
 }
 
+export interface LaatsteScholenUpdate {
+  datum: string;
+  aantal: number;
+  nieuw: number;
+  gewijzigd: number;
+  inactief: number;
+}
+
+export interface ScholenStatus {
+  regio: string[];
+  regioNaam: string;
+  actief: number;
+  inactief: number;
+  inRegio: number;
+  laatsteUpdate: LaatsteScholenUpdate | null;
+}
+
 export type Rol = 'platformbeheerder' | 'schoolbeheerder' | 'organisator' | 'onthaal';
 
 export interface EvenementKort {
@@ -275,6 +292,26 @@ export const beheerApi = {
     call<{ ok: true }>(`/api/beheer/gebruikers/${id}`, { method: 'PATCH', body: wijziging }),
   resetGebruiker: (id: string) => post<Uitnodiging>(`/api/beheer/gebruikers/${id}/reset`),
   testMail: () => post<{ ok: boolean; provider: string; status?: string; fout?: string }>('/api/beheer/mail/test'),
+
+  // scholenlijst (platformbeheer, Dashboard → Scholen)
+  scholenStatus: () => call<ScholenStatus>('/api/beheer/onderwijs/scholen'),
+  zetScholenRegio: (provincies: string[]) => call<{ provincies: string[]; naam: string }>('/api/beheer/onderwijs/regio', { method: 'PATCH', body: { provincies } }),
+  /** Een bestand van Onderwijs Vlaanderen, via de API (hun server laat de browser niet rechtstreeks toe). */
+  async scholenBron(bestand: 'instellingen' | 'locaties'): Promise<string> {
+    let res: Response;
+    try {
+      res = await fetch(`${BASIS}/api/beheer/onderwijs/bron/${bestand}`, { credentials: 'include' });
+    } catch {
+      throw new ApiFout('NETWERK', 'Geen verbinding. Controleer je internet en probeer opnieuw.');
+    }
+    if (!res.ok) {
+      const data = await res.json().catch(() => null);
+      throw new ApiFout(data?.fout ?? 'SERVERFOUT', data?.melding ?? 'De scholenlijst kon niet opgehaald worden.');
+    }
+    return res.text();
+  },
+  scholenStuk: (rijen: unknown[]) => post<{ nieuw: number; gewijzigd: number }>('/api/beheer/onderwijs/scholen/stuk', { rijen }),
+  scholenAfronden: (body: { sleutels: string[]; nieuw: number; gewijzigd: number }) => post<LaatsteScholenUpdate>('/api/beheer/onderwijs/scholen/afronden', body),
 
   // meldingen via de knop "Probleem of idee?" (platformbeheer)
   meldingen: () => call<BeheerMelding[]>('/api/beheer/meldingen'),

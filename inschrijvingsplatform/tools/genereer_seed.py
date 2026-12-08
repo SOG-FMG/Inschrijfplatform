@@ -227,7 +227,7 @@ def scholen_sql(scholen) -> str:
              for s in scholen]
     for blok in in_blokken(rijen):
         out.append("insert into scholen (school_id, instellingsnummer, naam, onderwijsnet, postcode, gemeente) values")
-        out.append(",\n".join(blok) + "\non conflict (instellingsnummer) do update set naam = excluded.naam,"
+        out.append(",\n".join(blok) + "\non conflict (school_id) do update set naam = excluded.naam,"
                    " onderwijsnet = excluded.onderwijsnet, postcode = excluded.postcode, gemeente = excluded.gemeente;")
     return "\n".join(out) + "\n"
 

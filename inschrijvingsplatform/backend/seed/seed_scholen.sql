@@ -100,7 +100,7 @@ insert into scholen (school_id, instellingsnummer, naam, onderwijsnet, postcode,
   ('fb39273c-1750-57b1-b557-83129029052b', 3152, 'GO! Basisschool De Wereldbrug', 'Gemeenschapsonderwijs', '9700', 'Oudenaarde'),
   ('9f1482ec-c4b0-583f-9a00-0ce5d9638ffb', 2725, 'GO! Basisschool De Wijze Boom', 'Gemeenschapsonderwijs', '9040', 'Gent'),
   ('c7fc3f35-d8e2-5823-9afd-f642bae1fd29', 146829, 'GO! Basisschool De Wijze Eik Casierlaan', 'Gemeenschapsonderwijs', '9030', 'Gent')
-on conflict (instellingsnummer) do update set naam = excluded.naam, onderwijsnet = excluded.onderwijsnet, postcode = excluded.postcode, gemeente = excluded.gemeente;
+on conflict (school_id) do update set naam = excluded.naam, onderwijsnet = excluded.onderwijsnet, postcode = excluded.postcode, gemeente = excluded.gemeente;
 insert into scholen (school_id, instellingsnummer, naam, onderwijsnet, postcode, gemeente) values
   ('749d19e7-30cb-5dd9-bdd2-8d3eadda9d65', 3277, 'GO! Basisschool De Wijze Eik Eeklostraat', 'Gemeenschapsonderwijs', '9030', 'Gent'),
   ('4bb3aee4-a8e3-5916-9bba-e4b089d09446', 2981, 'GO! Basisschool De Wonderwijzer Meerbeke', 'Gemeenschapsonderwijs', '9402', 'Ninove'),
@@ -202,7 +202,7 @@ insert into scholen (school_id, instellingsnummer, naam, onderwijsnet, postcode,
   ('9a6c8485-56a2-5d8a-b983-93fdfa0a6ce4', 20933, 'Stedelijke Basisschool Daltonschool De Lotus', 'Officieel gesubsidieerd onderwijs', '9000', 'Gent'),
   ('12ce50ea-6bde-5930-a2cf-0b588ff92586', 22831, 'Stedelijke Basisschool De Duizendpootjes', 'Officieel gesubsidieerd onderwijs', '9300', 'Aalst'),
   ('88f4193c-276c-5057-88e8-2e6a36a13947', 23895, 'Stedelijke Basisschool De Kleine Planeet', 'Officieel gesubsidieerd onderwijs', '9620', 'Zottegem')
-on conflict (instellingsnummer) do update set naam = excluded.naam, onderwijsnet = excluded.onderwijsnet, postcode = excluded.postcode, gemeente = excluded.gemeente;
+on conflict (school_id) do update set naam = excluded.naam, onderwijsnet = excluded.onderwijsnet, postcode = excluded.postcode, gemeente = excluded.gemeente;
 insert into scholen (school_id, instellingsnummer, naam, onderwijsnet, postcode, gemeente) values
   ('eb0ec5bb-eb53-54d8-ba1c-5727e6a114ab', 22947, 'Stedelijke Basisschool De Klinker en Echo', 'Officieel gesubsidieerd onderwijs', '9200', 'Dendermonde'),
   ('bb2cfb77-1d85-54e2-96d4-88b3d58ae0a0', 22822, 'Stedelijke Basisschool De Notelaar', 'Officieel gesubsidieerd onderwijs', '9300', 'Aalst'),
@@ -304,7 +304,7 @@ insert into scholen (school_id, instellingsnummer, naam, onderwijsnet, postcode,
   ('0005ce91-ccdf-543c-b55c-353d8607ffb9', 21287, 'Vrije Basisschool - Mariavreugde', 'Vrij gesubsidieerd onderwijs', '9032', 'Gent'),
   ('b329b8b7-0bda-5e44-bead-7adcf27150a2', 45211, 'Vrije Basisschool - Mozaïek', 'Vrij gesubsidieerd onderwijs', '9800', 'Deinze'),
   ('32494061-6e15-5a17-8599-e3a5bf0c3a33', 23978, 'Vrije Basisschool - Munkzwalm VZW', 'Vrij gesubsidieerd onderwijs', '9630', 'Zwalm')
-on conflict (instellingsnummer) do update set naam = excluded.naam, onderwijsnet = excluded.onderwijsnet, postcode = excluded.postcode, gemeente = excluded.gemeente;
+on conflict (school_id) do update set naam = excluded.naam, onderwijsnet = excluded.onderwijsnet, postcode = excluded.postcode, gemeente = excluded.gemeente;
 insert into scholen (school_id, instellingsnummer, naam, onderwijsnet, postcode, gemeente) values
   ('7bb109c5-6247-5424-97e5-47ab52fd00b3', 21261, 'Vrije basisschool - Nieuwen Bosch', 'Vrij gesubsidieerd onderwijs', '9000', 'Gent'),
   ('24fbcfdf-0dcb-5266-b87a-acd1a961f669', 22509, 'Vrije Basisschool - O.-L.-V.-Visitatie', 'Vrij gesubsidieerd onderwijs', '9820', 'Merelbeke-Melle'),
@@ -406,7 +406,7 @@ insert into scholen (school_id, instellingsnummer, naam, onderwijsnet, postcode,
   ('5e6ab472-7b57-520d-9ded-9db18951f772', 23622, 'Vrije Basisschool De wegwijzer', 'Vrij gesubsidieerd onderwijs', '9860', 'Oosterzele'),
   ('1c9590a2-a3a6-52ae-8cc9-f53c987f7292', 21634, 'Vrije Basisschool De Zonnebloem', 'Vrij gesubsidieerd onderwijs', '9180', 'Lokeren'),
   ('e75df4ff-fd2f-5e9c-864f-b5c93257771b', 21071, 'Vrije Basisschool Dokata', 'Vrij gesubsidieerd onderwijs', '9000', 'Gent')
-on conflict (instellingsnummer) do update set naam = excluded.naam, onderwijsnet = excluded.onderwijsnet, postcode = excluded.postcode, gemeente = excluded.gemeente;
+on conflict (school_id) do update set naam = excluded.naam, onderwijsnet = excluded.onderwijsnet, postcode = excluded.postcode, gemeente = excluded.gemeente;
 insert into scholen (school_id, instellingsnummer, naam, onderwijsnet, postcode, gemeente) values
   ('6684c931-1e91-59d3-9b73-ee7e2596d016', 24539, 'Vrije Basisschool Driessprong', 'Vrij gesubsidieerd onderwijs', '9800', 'Deinze'),
   ('2f939aaf-8849-59a1-b77e-2ffae606672b', 24323, 'Vrije Basisschool Eke', 'Vrij gesubsidieerd onderwijs', '9810', 'Nazareth-De Pinte'),
@@ -508,7 +508,7 @@ insert into scholen (school_id, instellingsnummer, naam, onderwijsnet, postcode,
   ('ad0464e2-b817-587f-b562-e277577a5824', 27037, 'Vrije Basisschool voor Buitengewoon Onderwijs - Óscar Romerocollege campus Het Laar', 'Vrij gesubsidieerd onderwijs', '9200', 'Dendermonde'),
   ('1f32c961-97bb-51ff-8526-4788302b3d61', 129528, 'Vrije basisschool voor buitengewoon onderwijs KBO Cocon', 'Vrij gesubsidieerd onderwijs', '9700', 'Oudenaarde'),
   ('63bb1a60-0133-513e-b675-8d4227679dff', 146837, 'Vrije basisschool voor buitengewoon onderwijs KBO Kameleon type 3', 'Vrij gesubsidieerd onderwijs', '9600', 'Ronse')
-on conflict (instellingsnummer) do update set naam = excluded.naam, onderwijsnet = excluded.onderwijsnet, postcode = excluded.postcode, gemeente = excluded.gemeente;
+on conflict (school_id) do update set naam = excluded.naam, onderwijsnet = excluded.onderwijsnet, postcode = excluded.postcode, gemeente = excluded.gemeente;
 insert into scholen (school_id, instellingsnummer, naam, onderwijsnet, postcode, gemeente) values
   ('2e1426de-7dab-52f9-ae4f-8649bb9c2e1f', 27128, 'Vrije Basisschool voor Buitengewoon Onderwijs KBO Levensblij', 'Vrij gesubsidieerd onderwijs', '9700', 'Oudenaarde'),
   ('0a718fe7-7c49-55ba-8546-ee9fe4807814', 26799, 'Vrije Basisschool voor Buitengewoon Onderwijs Orthopedagogisch Centrum - Nieuwe Vaart', 'Vrij gesubsidieerd onderwijs', '9000', 'Gent'),
@@ -546,4 +546,4 @@ insert into scholen (school_id, instellingsnummer, naam, onderwijsnet, postcode,
   ('1adb57c4-c915-5069-85d4-5d6b10853de4', 27111, 'Vrije Lagere School voor Buitengewoon Onderwijs KBO De Horizon', 'Vrij gesubsidieerd onderwijs', '9700', 'Oudenaarde'),
   ('52106db6-edd2-5639-9d40-1563e231323e', 112871, 'Vrije Lagere School Wonderster', 'Vrij gesubsidieerd onderwijs', '9340', 'Lede'),
   ('eb1ee88b-158f-589c-abf8-75d677d018ab', 11023, 'Vrije Lagere School-H.Familie', 'Vrij gesubsidieerd onderwijs', '9100', 'Sint-Niklaas')
-on conflict (instellingsnummer) do update set naam = excluded.naam, onderwijsnet = excluded.onderwijsnet, postcode = excluded.postcode, gemeente = excluded.gemeente;
+on conflict (school_id) do update set naam = excluded.naam, onderwijsnet = excluded.onderwijsnet, postcode = excluded.postcode, gemeente = excluded.gemeente;

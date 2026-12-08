@@ -100,6 +100,10 @@ export interface School {
   id: string;
   naam: string;
   gemeente: string;
+  /** Naam van de vestiging in de officiële lijst, bv. 'GBS De Kouter'. */
+  korteNaam?: string | null;
+  postcode?: string | null;
+  straat?: string | null;
 }
 
 export interface DeelnemerInvoer {

@@ -16,6 +16,8 @@ import { log } from './logboek';
 export interface Api {
   haalEvenement(slug: string): Promise<Evenement>;
   haalScholen(): Promise<School[]>;
+  /** De scholen van de regio van deze installatie (Dashboard → Scholen), voor het zoekveld op het formulier. */
+  haalScholenRegio(): Promise<{ regio: string; scholen: School[] }>;
   registreer(slug: string, aanvraag: RegistratieAanvraag): Promise<RegistratieAntwoord>;
   haalRegistratie(token: string): Promise<RegistratieOverzicht>;
   annuleer(token: string): Promise<RegistratieOverzicht>;
@@ -59,6 +61,7 @@ async function call<T>(pad: string, init?: RequestInit): Promise<T> {
 const echteApi: Api = {
   haalEvenement: (slug) => call(`/api/evenementen/${encodeURIComponent(slug)}`),
   haalScholen: () => call('/api/scholen'),
+  haalScholenRegio: () => call('/api/scholen/regio'),
   registreer: (slug, aanvraag) =>
     call(`/api/evenementen/${encodeURIComponent(slug)}/registraties`, { method: 'POST', body: JSON.stringify(aanvraag) }),
   // ?m=1 in het adres: geopend via de link in een mail. De API noteert dan dat het e-mailadres werkt.

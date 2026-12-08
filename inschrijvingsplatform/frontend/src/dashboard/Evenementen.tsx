@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react';
-import { type EvenementKort, instellingenApi, type Profiel } from '../services/beheerApi';
+import { useEffect, useMemo, useState } from 'react';
+import { beheerApi, type EvenementKort, instellingenApi, type Profiel, type ScholenStatus } from '../services/beheerApi';
 import { Bevestigingen } from './Bevestigingen';
 import { isModuleActief, useInstallatie } from '../services/installatie';
 import { evenementLinks } from './evenementMenu';
+import { scholenVerouderd } from './scholen/Scholen';
 import { datum, datumTijd, foutTekst, Invoer, Link, Melding, navigeer, STATUSNAAM, Venster } from './ui';
 
 /** Startpagina: alle evenementen waar je toegang toe hebt, in een tabel. */
@@ -14,6 +15,12 @@ export function Evenementen({ profiel, naVerandering }: { profiel: Profiel; naVe
   const [bevestigen, setBevestigen] = useState<EvenementKort | null>(null);
   // Mails versturen vraagt schrijfrechten op het evenement; het onthaal heeft die niet (de API controleert dat ook).
   const magMailen = profiel.rol !== 'onthaal';
+  // Herinnering voor wie de scholenlijst bijwerkt (Dashboard → Scholen): nooit of lang niet bijgewerkt.
+  const [scholen, setScholen] = useState<ScholenStatus | null>(null);
+  const magScholen = isModuleActief(installatie, 'onderwijs') && profiel.rechten.includes('onderwijs.scholen.beheren');
+  useEffect(() => {
+    if (magScholen) beheerApi.scholenStatus().then(setScholen).catch(() => setScholen(null));
+  }, [magScholen]);
 
   const lijst = useMemo(() => {
     const z = zoek.trim().toLowerCase();
@@ -40,6 +47,13 @@ export function Evenementen({ profiel, naVerandering }: { profiel: Profiel; naVe
           )}
         </div>
       </header>
+
+      {scholenVerouderd(scholen) && (
+        <Melding soort="let-op">
+          De scholenlijst van het inschrijfformulier is {scholen?.laatsteUpdate ? 'al meer dan een maand niet bijgewerkt' : 'nog niet geladen'}.{' '}
+          <Link href="/dashboard/scholen">Werk ze bij bij Scholen</Link>.
+        </Melding>
+      )}
 
       <div className="d-werkbalk">
         <input type="search" placeholder="Zoeken op titel…" value={zoek} onChange={(e) => setZoek(e.target.value)} aria-label="Zoeken" />

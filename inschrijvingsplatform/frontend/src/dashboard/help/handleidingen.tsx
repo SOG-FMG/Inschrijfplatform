@@ -69,7 +69,7 @@ export const HANDLEIDINGEN: Handleiding[] = [
               <li><Naar pad="/dashboard">Evenementen</Naar>: de lijst, met per evenement Overzicht, Instellingen, Aanwezigheid, Rapporten, Etiketten en de export naar Excel.</li>
               <li><Naar pad="/dashboard/voorinschrijvingen">Voorinschrijvingen</Naar>: formulieren, imports, statistieken en uitnodigen.</li>
               <li>Rechtsboven bij Evenementen: <Naar pad="/dashboard/importeren">Importeren</Naar> (voor wie mag importeren), om de gegevens van een schooljaar in te laden.</li>
-              <li>Contacten, Medewerkers, Meldingen, Mailteksten en Privacy: voor beheerders.</li>
+              <li>Contacten, Medewerkers, Meldingen, Mailteksten, Scholen en Privacy: voor beheerders.</li>
             </ul>
             <p>Onderaan het menu staat <strong>Help bij deze pagina</strong>: dat opent deze handleiding bij de stap over de pagina waar je bent.</p>
           </>
@@ -671,6 +671,18 @@ export const HANDLEIDINGEN: Handleiding[] = [
         ),
       },
       {
+        id: 'scholen',
+        titel: 'De scholenlijst bijwerken',
+        inhoud: (
+          <>
+            <p>Op <Naar pad="/dashboard/scholen">Scholen</Naar> staat de lijst waaruit ouders hun school kiezen: alle vestigingsplaatsen van het gewoon en buitengewoon basisonderwijs en het buitengewoon secundair onderwijs, uit de open data van Onderwijs Vlaanderen.</p>
+            <p>Klik één keer per maand op <strong>Nu bijwerken</strong> en laat de pagina open tot het klaar is (ongeveer een halve minuut). Nieuwe scholen komen erbij, gewijzigde adressen worden aangepast. Scholen die niet meer in de lijst staan, verdwijnen uit het formulier maar blijven bij bestaande inschrijvingen staan. Is de lijst ouder dan een maand, dan staat er een herinnering bij Evenementen.</p>
+            <p>Bij <strong>Regio van het formulier</strong> kies je de provincies die het formulier standaard toont, bv. Oost-Vlaanderen (postcodes 9000–9999). Ouders kunnen met het vinkje <em>Zoeken in heel Vlaanderen</em> ook de andere scholen vinden.</p>
+            <Let>Elke installatie (bv. FMG en Wispelberg) heeft een eigen lijst: werk ze in elke installatie bij.</Let>
+          </>
+        ),
+      },
+      {
         id: 'privacy',
         titel: 'Privacy en bewaartermijnen',
         inhoud: (
@@ -700,6 +712,7 @@ export const HELP_PER_PAD: [RegExp, string, string][] = [
   [/^\/dashboard\/mailteksten/, 'beheer', 'mailteksten'],
   [/^\/dashboard\/meldingen/, 'beheer', 'meldingen'],
   [/^\/dashboard\/privacy/, 'beheer', 'privacy'],
+  [/^\/dashboard\/scholen/, 'beheer', 'scholen'],
   [/^\/dashboard\/account/, 'start', 'account'],
   [/^\/dashboard$/, 'evenement', 'nieuw'],
 ];

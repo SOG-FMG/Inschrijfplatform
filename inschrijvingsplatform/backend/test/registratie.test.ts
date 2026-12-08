@@ -93,7 +93,11 @@ describe('publiek evenement', () => {
   test('scholenlijst', async () => {
     const r = await api('GET', '/api/scholen');
     expect(r.data.length).toBeGreaterThan(500);
-    expect(Object.keys(r.data[0]).sort()).toEqual(['gemeente', 'id', 'naam']);
+    expect(Object.keys(r.data[0]).sort()).toEqual(['gemeente', 'id', 'korteNaam', 'naam', 'postcode', 'straat']);
+    const regio = await api('GET', '/api/scholen/regio');
+    expect(regio.data.regio).toBe('Oost-Vlaanderen');
+    expect(regio.data.scholen.length).toBeGreaterThan(500);
+    expect(regio.data.scholen.every((s: any) => s.postcode >= '9000' && s.postcode <= '9999')).toBe(true);
   });
 });
 
@@ -467,6 +471,62 @@ describe('meldingen (probleem of idee melden)', () => {
     await Promise.all(wachtend);
     expect(await een(`select 1 from meldingen where melding_id = ?`, id)).toBeNull();
     expect(await env.STORAGE.head(`meldingen/${id}.png`)).toBeNull();
+  });
+});
+
+describe('scholenlijst bijwerken (Dashboard → Scholen)', () => {
+  const rij = (n: number, v: number, extra: Record<string, unknown> = {}) => ({
+    instellingsnummer: n, vestigingsnummer: v, naam: `School ${n}`, korteNaam: `S ${n}`, schooltype: 'Basisschool',
+    onderwijsnet: 'Officieel gesubsidieerd onderwijs', postcode: '9000', gemeente: 'Gent', straat: 'Kerkstraat', huisnummer: '1', ...extra,
+  });
+
+  beforeAll(async () => {
+    env.DEV_BEHEER_EMAIL = BEHEERDER;
+    await sql(`update gebruikers set rol_id = (select rol_id from rollen where code = 'platformbeheerder') where email = ?`, BEHEERDER);
+  });
+
+  test('enkel platformbeheer', async () => {
+    await sql(`update gebruikers set rol_id = (select rol_id from rollen where code = 'organisator') where email = ?`, BEHEERDER);
+    expect((await api('GET', '/api/beheer/onderwijs/scholen')).status).toBe(403);
+    await sql(`update gebruikers set rol_id = (select rol_id from rollen where code = 'platformbeheerder') where email = ?`, BEHEERDER);
+    expect((await api('GET', '/api/beheer/onderwijs/scholen')).data).toMatchObject({ regio: ['oost-vlaanderen'], regioNaam: 'Oost-Vlaanderen', laatsteUpdate: null });
+  });
+
+  test('oude rij wordt de eerste vestiging (zelfde id), nieuwe vestigingen erbij, ongewijzigd = niets schrijven', async () => {
+    const oud = await een(`select school_id, naam from scholen where instellingsnummer = 24513`);
+    const stuk = [rij(24513, 1, { naam: oud.naam, straat: 'Lindestraat', huisnummer: '30' }), rij(24513, 2, { naam: oud.naam, gemeente: 'Petegem' }), rij(999001, 1)];
+    expect((await api('POST', '/api/beheer/onderwijs/scholen/stuk', { rijen: stuk })).data).toEqual({ nieuw: 2, gewijzigd: 1 });
+    expect(await een(`select school_id, vestigingsnummer, straat, zoektekst from scholen where instellingsnummer = 24513 and vestigingsnummer = 1`))
+      .toMatchObject({ school_id: oud.school_id, straat: 'Lindestraat', zoektekst: expect.stringContaining('gemeentelijke basisschool de kouter s 24513 gent 9000 lindestraat') });
+    expect((await api('POST', '/api/beheer/onderwijs/scholen/stuk', { rijen: stuk })).data).toEqual({ nieuw: 0, gewijzigd: 0 });
+    expect((await api('POST', '/api/beheer/onderwijs/scholen/stuk', { rijen: [{ ...rij(1, 1), postcode: 'x' }] })).status).toBe(400);
+  });
+
+  test('te weinig scholen in de bron: niets op inactief', async () => {
+    const r = await api('POST', '/api/beheer/onderwijs/scholen/afronden', { sleutels: ['24513/1', '24513/2', '999001/1'] });
+    expect(r.data.fout).toBe('SCHOLENLIJST_ONVOLLEDIG');
+    expect((await een(`select count(*) as n from scholen where actief = 0`)).n).toBe(0);
+  });
+
+  test('wat niet meer in de bron staat wordt inactief; scholen zonder nummer blijven', async () => {
+    const { results } = await env.DB.prepare(`select instellingsnummer as n, naam, postcode, gemeente from scholen where vestigingsnummer is null and instellingsnummer is not null and instellingsnummer <> 11023`).all<any>();
+    const alle = results.map((s) => rij(s.n, 1, { naam: s.naam, postcode: s.postcode, gemeente: s.gemeente }));
+    for (let i = 0; i < alle.length; i += 500) expect((await api('POST', '/api/beheer/onderwijs/scholen/stuk', { rijen: alle.slice(i, i + 500) })).status).toBe(200);
+    const sleutels = [...alle.map((s) => `${s.instellingsnummer}/1`), '24513/1', '24513/2', '999001/1'];
+    const r = await api('POST', '/api/beheer/onderwijs/scholen/afronden', { sleutels, nieuw: 2, gewijzigd: alle.length });
+    expect(r.data).toMatchObject({ aantal: sleutels.length, inactief: 1 });
+    expect((await een(`select actief from scholen where instellingsnummer = 11023`)).actief).toBe(0);
+    expect((await een(`select count(*) as n from scholen where instellingsnummer is null and actief = 1`)).n).toBeGreaterThan(0);
+    expect((await api('GET', '/api/scholen')).data.some((s: any) => s.naam.includes('H.Familie'))).toBe(false);
+    expect((await api('GET', '/api/beheer/onderwijs/scholen')).data.laatsteUpdate).toMatchObject({ inactief: 1 });
+  });
+
+  test('regio kiezen', async () => {
+    expect((await api('PATCH', '/api/beheer/onderwijs/regio', { provincies: ['mars'] })).status).toBe(400);
+    await sql(`update scholen set postcode = '2000' where instellingsnummer = 999001`);
+    expect((await api('PATCH', '/api/beheer/onderwijs/regio', { provincies: ['antwerpen', 'limburg'] })).data.naam).toBe('Antwerpen en Limburg');
+    expect((await api('GET', '/api/scholen/regio')).data.scholen.map((s: any) => s.naam)).toEqual(['School 999001']);
+    await api('PATCH', '/api/beheer/onderwijs/regio', { provincies: ['oost-vlaanderen'] });
   });
 });
 

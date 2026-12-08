@@ -182,6 +182,7 @@ h2[tabindex='-1']:focus { outline: none; }
 .privacy p { color: var(--tekst-zacht); font-size: .92rem; }
 .vinkje label { display: flex; gap: 8px; align-items: flex-start; font-weight: 400; cursor: pointer; }
 .vinkje input { width: 16px; height: 16px; margin-top: 2px; accent-color: var(--primair); flex: none; }
+.schoolkiezer__regio { margin-top: 6px; font-size: 0.9375rem; }
 .turnstile { margin: 10px 0; }
 
 /* Knoppen */

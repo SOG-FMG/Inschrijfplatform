@@ -112,8 +112,9 @@ Gebruik nooit de testsleutel uit `.dev.vars.example`.
    ```bash
    npx wrangler d1 migrations apply DB --remote
    npx wrangler d1 execute DB --remote --file seed/seed.sql           # rollen, soorten, voorbeeldevenement
-   npx wrangler d1 execute DB --remote --file seed/seed_scholen.sql   # officiële scholenlijst
    ```
+
+   De scholenlijst laad je daarna in het dashboard: **Scholen → Nu bijwerken** (officiële lijst van Onderwijs Vlaanderen).
 
 Het voorbeeldevenement staat meteen op *gepubliceerd*. Dat is handig om te testen. Testinschrijvingen wis je in stap 17.
 

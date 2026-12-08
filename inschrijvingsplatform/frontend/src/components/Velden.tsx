@@ -15,9 +15,11 @@ interface TekstveldProps {
   invoerProps?: InputHTMLAttributes<HTMLInputElement>;
   /** Wordt naast het invoerveld geplaatst, binnen dezelfde (relatief gepositioneerde) wrapper. */
   onderInvoer?: ReactNode;
+  /** Onder het invoerveld, vóór de foutmelding (bv. een vinkje dat bij het veld hoort). */
+  naInvoer?: ReactNode;
 }
 
-export function Tekstveld({ label, waarde, onWijzig, fout, verplicht, type = 'text', autoComplete, hulp, id, meerregelig, invoerProps, onderInvoer }: TekstveldProps) {
+export function Tekstveld({ label, waarde, onWijzig, fout, verplicht, type = 'text', autoComplete, hulp, id, meerregelig, invoerProps, onderInvoer, naInvoer }: TekstveldProps) {
   const auto = useId();
   const veldId = id ?? auto;
   const hulpId = `${veldId}-hulp`;
@@ -48,6 +50,7 @@ export function Tekstveld({ label, waarde, onWijzig, fout, verplicht, type = 'te
       ) : (
         <input {...gemeen} {...invoerProps} type={type} maxLength={type === 'email' ? 254 : 200} onChange={(e) => onWijzig(e.target.value)} />
       )}
+      {naInvoer}
       {fout && <p className="foutmelding" id={foutId}>{fout}</p>}
     </div>
   );

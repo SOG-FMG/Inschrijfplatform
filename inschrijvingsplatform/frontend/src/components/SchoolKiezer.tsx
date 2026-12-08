@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useState, type KeyboardEvent } from 'react';
 import { api } from '../services/api';
 import type { School } from '../types';
 import { Tekstveld } from './Velden';
-import { zoekvorm } from './zoeken';
+import { schoolZoekvorm } from './zoeken';
 
 interface Props {
   tekst: string;
@@ -14,34 +14,70 @@ interface Props {
 export const schoolLabel = (s: School) => (s.gemeente ? `${s.naam} (${s.gemeente})` : s.naam);
 
 /** Maximaal aantal suggesties in de lijst; de gebruiker typt verder om te verfijnen. */
-const MAX_SUGGESTIES = 50;
+const MAX_SUGGESTIES = 20;
 
 /**
- * Zoekveld op de officiële scholenlijst. Staat de school er niet in,
- * dan wordt de vrije tekst bewaard als 'andere school'.
+ * Labels in de lijst: "Naam (Gemeente)". Hebben twee vestigingen dezelfde naam en gemeente, dan komt de straat erbij,
+ * zodat ze te onderscheiden zijn: "Naam – Kerkstraat (Gemeente)".
+ */
+export function schoolLabels(scholen: School[]): string[] {
+  const aantal = new Map<string, number>();
+  for (const s of scholen) aantal.set(schoolLabel(s), (aantal.get(schoolLabel(s)) ?? 0) + 1);
+  return scholen.map((s) => {
+    const l = schoolLabel(s);
+    return (aantal.get(l) ?? 0) > 1 && s.straat ? schoolLabel({ ...s, naam: `${s.naam} – ${s.straat}` }) : l;
+  });
+}
+
+/**
+ * Zoekveld op de officiële scholenlijst (vestigingsplaatsen, zie Dashboard → Scholen). Standaard enkel de scholen van
+ * de regio van deze installatie; met het vinkje heel Vlaanderen (die lijst wordt pas dan opgehaald).
+ * Elk getypt woord moet ergens voorkomen (naam, korte naam, gemeente, postcode of straat), ook midden in een woord.
+ * Scholen waar een woord mee begint, staan bovenaan. Staat de school er niet in, dan wordt de vrije tekst
+ * bewaard als 'andere school'.
  *
  * Eigen combobox i.p.v. <datalist>: de native lijst kapt lange namen af en is niet te stylen.
  */
 export function SchoolKiezer({ tekst, onWijzig, fout, label = 'Huidige school' }: Props) {
-  const [scholen, setScholen] = useState<School[]>([]);
+  const [regio, setRegio] = useState<{ regio: string; scholen: School[] }>({ regio: '', scholen: [] });
+  const [alle, setAlle] = useState<School[] | null>(null);
+  const [vlaanderen, setVlaanderen] = useState(false);
   const [open, setOpen] = useState(false);
   const [actief, setActief] = useState(-1);
   const lijstId = useId();
   const optieId = (i: number) => `${lijstId}-optie-${i}`;
 
   useEffect(() => {
-    api.haalScholen().then(setScholen).catch(() => setScholen([]));
+    api.haalScholenRegio().then(setRegio).catch(() => setRegio({ regio: '', scholen: [] }));
   }, []);
 
-  const items = useMemo(() => scholen.map((s) => ({ school: s, label: schoolLabel(s), laag: schoolLabel(s).toLowerCase(), zoek: zoekvorm(schoolLabel(s)) })), [scholen]);
+  useEffect(() => {
+    if (vlaanderen && !alle) api.haalScholen().then(setAlle).catch(() => setAlle([]));
+  }, [vlaanderen, alle]);
+
+  const scholen = vlaanderen && alle?.length ? alle : regio.scholen;
+
+  const items = useMemo(() => {
+    const labels = schoolLabels(scholen);
+    return scholen.map((s, i) => ({
+      school: s,
+      label: labels[i],
+      laag: labels[i].toLowerCase(),
+      zoek: ` ${schoolZoekvorm([s.naam, s.korteNaam, s.gemeente, s.postcode, s.straat].filter(Boolean).join(' '))}`,
+    }));
+  }, [scholen]);
   const perLabel = useMemo(() => new Map(items.map((i) => [i.laag, i.school])), [items]);
   const gekozen = perLabel.get(tekst.trim().toLowerCase());
 
-  // Alle getypte woorden moeten ergens in de naam of gemeente voorkomen.
+  // Alle getypte woorden moeten voorkomen; eerst de scholen waar de meeste woorden mee beginnen, verder alfabetisch.
   const suggesties = useMemo(() => {
-    const woorden = zoekvorm(tekst).split(/\s+/).filter(Boolean);
+    const woorden = schoolZoekvorm(tekst).split(' ').filter(Boolean);
     if (woorden.length === 0) return [];
-    return items.filter((i) => woorden.every((w) => i.zoek.includes(w))).slice(0, MAX_SUGGESTIES);
+    return items
+      .filter((i) => woorden.every((w) => i.zoek.includes(w)))
+      .map((i, volgorde) => ({ ...i, volgorde, begin: woorden.filter((w) => i.zoek.includes(` ${w}`)).length }))
+      .sort((a, b) => b.begin - a.begin || a.volgorde - b.volgorde)
+      .slice(0, MAX_SUGGESTIES);
   }, [items, tekst]);
 
   const zichtbaar = open && suggesties.length > 0;
@@ -86,9 +122,22 @@ export function SchoolKiezer({ tekst, onWijzig, fout, label = 'Huidige school' }
       autoComplete="off"
       fout={fout}
       hulp={
-        tekst && !gekozen && scholen.length > 0
-          ? 'Niet in de lijst? Typ dan de volledige naam en gemeente van de school.'
-          : 'Begin te typen en kies je school uit de lijst.'
+        <>
+          {regio.regio && <strong>{vlaanderen ? 'Zoek in heel Vlaanderen. ' : `Zoek in ${regio.regio}. `}</strong>}
+          {tekst && !gekozen && scholen.length > 0
+            ? 'Niet in de lijst? Typ dan de volledige naam en gemeente van de school.'
+            : 'Begin te typen en kies je school uit de lijst.'}
+        </>
+      }
+      naInvoer={
+        regio.regio ? (
+          <div className="vinkje schoolkiezer__regio">
+            <label>
+              <input type="checkbox" checked={vlaanderen} onChange={(e) => { setVlaanderen(e.target.checked); setActief(-1); }} />
+              <span>Zoeken in heel Vlaanderen</span>
+            </label>
+          </div>
+        ) : undefined
       }
       onWijzig={(v) => {
         onWijzig(v, perLabel.get(v.trim().toLowerCase())?.id);

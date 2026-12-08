@@ -171,10 +171,3 @@ export async function publiekEvenement(env: Env, slug: string) {
     })),
   };
 }
-
-export async function scholen(env: Env) {
-  const { results } = await env.DB.prepare(
-    `select school_id as id, naam, gemeente from scholen where actief = 1 order by naam collate nocase`,
-  ).all();
-  return results;
-}

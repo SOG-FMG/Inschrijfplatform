@@ -172,7 +172,7 @@ python -m venv .venv && .venv/Scripts/pip install openpyxl==3.1.5
 .venv/Scripts/python -I tools/genereer_seed.py "../Bronnen instructie/Infodagen 2026 (Dag1).xlsx"
 ```
 
-Enkel het tabblad *Scholen* wordt gelezen. De structuur van de infodag (lesjes, lokalen, capaciteiten) staat in het script zelf. Persoonsgegevens worden niet overgenomen.
+Enkel het tabblad *Scholen* wordt gelezen (alleen nog voor lokale tests: online komt de scholenlijst uit **Dashboard → Scholen → Nu bijwerken**, met de open data van Onderwijs Vlaanderen). De structuur van de infodag (lesjes, lokalen, capaciteiten) staat in het script zelf. Persoonsgegevens worden niet overgenomen.
 
 ## Productie
 

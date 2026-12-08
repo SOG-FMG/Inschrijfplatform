@@ -69,7 +69,7 @@ describe('rechten', () => {
   test('rechtenVan geeft enkel rechten van actieve modules', () => {
     expect(r.rechtenVan(gebruiker('platformbeheerder'))).toEqual([
       'kern.mail.testen', 'kern.gebruikers.beheren', 'kern.contacten.bekijken', 'kern.contacten.toevoegen', 'evenementen.aanmaken', 'evenementen.sessiegevers.beheren', 'evenementen.locaties.beheren', 'evenementen.inchecken',
-      'evenementen.sessie_inzien', 'evenementen.lesje_wijzigen', 'evenementen.overboeken', 'evenementen.overzicht_aanwezigen',
+      'evenementen.sessie_inzien', 'evenementen.lesje_wijzigen', 'evenementen.overboeken', 'evenementen.overzicht_aanwezigen', 'onderwijs.scholen.beheren',
       'meldingen.beheren', 'voorinschrijvingen.beheren', 'mailsjablonen.beheren', 'historiek.bekijken', 'historiek.importeren',
     ]);
     expect(r.rechtenVan(gebruiker('organisator'))).not.toContain('meldingen.beheren');

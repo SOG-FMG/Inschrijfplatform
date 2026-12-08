@@ -16,6 +16,7 @@ import { Privacy } from './Privacy';
 import { Aanwezigheid } from './Aanwezigheid';
 import { RollenRechten } from './RollenRechten';
 import { Rapporten } from './Rapporten';
+import { Scholen } from './scholen/Scholen';
 import { Voorinschrijvingen } from './Voorinschrijvingen';
 
 /**
@@ -87,6 +88,11 @@ export const DASHBOARD_MODULES: DashboardModule[] = [
       { patroon: /^\/dashboard\/privacy$/, toon: (_m, c) => <Privacy profiel={c.profiel} /> },
       { patroon: new RegExp(`^/dashboard/evenementen/${EV}/aanwezigheid$`), recht: 'evenementen.overzicht_aanwezigen', toon: (m, c) => <Aanwezigheid key={m[1]} evenementId={m[1]} profiel={c.profiel} /> },
     ],
+  },
+  {
+    id: 'onderwijs',
+    menu: [{ href: '/dashboard/scholen', label: 'Scholen', volgorde: 50, recht: 'onderwijs.scholen.beheren', actief: (p) => p.startsWith('/dashboard/scholen') }],
+    paginas: [{ patroon: /^\/dashboard\/scholen$/, recht: 'onderwijs.scholen.beheren', toon: () => <Scholen /> }],
   },
   {
     id: 'rapporten',
