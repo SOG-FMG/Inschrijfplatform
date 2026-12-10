@@ -986,6 +986,50 @@ describe('instellingen van een evenement', () => {
     }
   });
 
+  test('een nieuw tijdsblok vanuit het programma van een doelgroep hoort enkel bij die doelgroep, en komt onderaan', async () => {
+    const ev = (await api('GET', `/api/beheer/evenementen/${evId}/instellingen`)).data;
+    const [a, b] = ev.doelgroepen;
+    const zet = (id: string, waarden: any) => api('PATCH', `/api/beheer/instellingen/doelgroep/${id}`, { waarden });
+    const blokken = ev.dagen.flatMap((d: any) => d.dagdelen).find((dd: any) => dd.dagdeel_id === nm1.id).tijdsblokken;
+    const laatste = blokken[blokken.length - 1];
+    const hoogste = Math.max(...blokken.map((t: any) => t.volgorde));
+
+    // Beide doelgroepen zien het laatste tijdsblok: zonder doelgroep zou het nieuwe bij allebei komen.
+    for (const g of [a, b]) {
+      await zet(g.doelgroep_id, { momenten_modus: 'eigen' });
+      await api('PATCH', `/api/beheer/instellingen/doelgroep/${g.doelgroep_id}/momenten`, { dagdelen: [nm1.id], tijdsblokken: [laatste.tijdsblok_id] });
+    }
+
+    const nieuw = await api('POST', '/api/beheer/instellingen/tijdsblok', { ouderId: nm1.id, doelgroepId: b.doelgroep_id, waarden: { naam: 'Enkel B', start_uur: '15:00', eind_uur: '15:30' } });
+    expect(nieuw.status).toBe(201);
+    const groepen = (await sql(`select doelgroep_id from tijdsblok_doelgroepen where tijdsblok_id = ?`, nieuw.data.id)).results.map((r: any) => r.doelgroep_id);
+    expect(groepen).toEqual([b.doelgroep_id]);
+    expect((await een(`select volgorde from tijdsblokken where tijdsblok_id = ?`, nieuw.data.id)).volgorde).toBe(hoogste + 1);
+
+    // Een doelgroep van een ander evenement mag niet.
+    await sql(`insert into doelgroepen (doelgroep_id, evenement_id, naam) select 'vreemd', evenement_id, 'Vreemd' from evenementen where evenement_id <> ? limit 1`, evId);
+    const vreemd = await api('POST', '/api/beheer/instellingen/tijdsblok', { ouderId: nm1.id, doelgroepId: 'vreemd', waarden: { naam: 'X', start_uur: '15:00', eind_uur: '15:30' } });
+    expect(vreemd.status).toBe(400);
+
+    // Opruimen.
+    await sql(`delete from doelgroepen where doelgroep_id = 'vreemd'`);
+    expect((await api('DELETE', `/api/beheer/instellingen/tijdsblok/${nieuw.data.id}`)).status).toBe(200);
+    for (const g of [a, b]) {
+      await zet(g.doelgroep_id, { momenten_modus: 'alle', volgt_doelgroep_id: null });
+      await api('PATCH', `/api/beheer/instellingen/doelgroep/${g.doelgroep_id}/momenten`, { dagdelen: [], tijdsblokken: [] });
+    }
+  });
+
+  test('een nieuwe sessie zonder volgorde komt onderaan in haar tijdsblok', async () => {
+    const ev = (await api('GET', `/api/beheer/evenementen/${evId}/instellingen`)).data;
+    const blok = ev.dagen[0].dagdelen[0].tijdsblokken.find((t: any) => t.sessies.length > 0);
+    const hoogste = Math.max(...blok.sessies.map((s: any) => s.volgorde));
+    const nieuw = await api('POST', '/api/beheer/instellingen/sessie', { ouderId: blok.tijdsblok_id, waarden: { titel: 'Onderaan' } });
+    expect(nieuw.status).toBe(201);
+    expect((await een(`select volgorde from sessies where sessie_id = ?`, nieuw.data.id)).volgorde).toBe(hoogste + 1);
+    expect((await api('DELETE', `/api/beheer/instellingen/sessie/${nieuw.data.id}`)).status).toBe(200);
+  });
+
   test('doelgroepen na elkaar: één inschrijving met per doelgroep eigen momenten', async () => {
     const zetEv = (waarden: any) => api('PATCH', `/api/beheer/instellingen/evenement/${evId}`, { waarden });
     const zetGroep = (id: string, waarden: any) => api('PATCH', `/api/beheer/instellingen/doelgroep/${id}`, { waarden });

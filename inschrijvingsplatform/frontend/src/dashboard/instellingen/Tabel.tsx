@@ -39,11 +39,17 @@ interface TabelProps {
    * schermlezer twee sessies met dezelfde titel in verschillende blokken toch kan onderscheiden.
    */
   context?: string;
-  /** Pijltjes vooraan om de rijen te verslepen (vult het veld 'volgorde'). */
+  /** Een keuzelijst 1..n vooraan om een rij te verplaatsen (vult het veld 'volgorde'). */
   volgorde?: boolean;
+  /** Velden die niet in "Meer…" en niet bij toevoegen staan (ze worden elders ingesteld). */
+  zonder?: string[];
+  /** Enkel bij tijdsblokken: een nieuw tijdsblok hoort bij deze doelgroep. */
+  doelgroepId?: string;
+  /** Een rij die er voor wie kijkt niet toe doet (bv. een sessie enkel voor een andere doelgroep): grijs, met uitleg. */
+  rijAnders?: (rij: Rij) => string | null;
 }
 
-export function Tabel({ soort, rijen, kolommen, gemeen, wijz, titel, acties, rijActies, ouderId, groepen, leeg, context, volgorde }: TabelProps) {
+export function Tabel({ soort, rijen, kolommen, gemeen, wijz, titel, acties, rijActies, ouderId, groepen, leeg, context, volgorde, zonder, doelgroepId, rijAnders }: TabelProps) {
   // Enkel het id bijhouden: na opslaan komen de gegevens opnieuw binnen en volgt het venster mee.
   const [bewerkId, setBewerkId] = useState<string | null>(null);
   const [nieuw, setNieuw] = useState(false);
@@ -55,13 +61,14 @@ export function Tabel({ soort, rijen, kolommen, gemeen, wijz, titel, acties, rij
   const kolommenTotaal = kolommen.length + (gemeen.kanSchrijven ? 1 : 0) + (metVolgorde ? 1 : 0);
 
   /**
-   * Eén rij omhoog of omlaag. De hele lijst wordt hernummerd (1, 2, 3, …), zodat het ook werkt
+   * Een rij naar een andere plaats. De hele lijst wordt hernummerd (1, 2, 3, …), zodat het ook werkt
    * wanneer alle rijen nu dezelfde volgorde hebben — en er maar geschreven wordt wat echt wijzigt.
    */
-  const verschuif = async (index: number, richting: -1 | 1) => {
+  const verschuif = async (index: number, naar: number) => {
+    if (naar === index) return;
     const nieuweOrde = [...rijen];
     const [rij] = nieuweOrde.splice(index, 1);
-    nieuweOrde.splice(index + richting, 0, rij);
+    nieuweOrde.splice(naar, 0, rij);
     setSchuift(true);
     setSchuifFout(null);
     try {
@@ -88,7 +95,7 @@ export function Tabel({ soort, rijen, kolommen, gemeen, wijz, titel, acties, rij
         <table className="d-tabel d-tabel--compact">
           <thead>
             <tr>
-              {metVolgorde && <th className="it-kol-volgorde"><span className="d-klein">Orde</span></th>}
+              {metVolgorde && <th className="it-kol-volgorde">Volgorde</th>}
               {kolommen.map((k, i) => {
                 const v = isVeldKolom(k) ? veldVan(gemeen.schema, soort, k.veld) : null;
                 return (
@@ -107,13 +114,17 @@ export function Tabel({ soort, rijen, kolommen, gemeen, wijz, titel, acties, rij
               </tr>
             )}
             {rijen.map((rij, rijIndex) => (
-              <tr key={String(rij[ID[soort]])}>
+              <tr key={String(rij[ID[soort]])} className={rijAnders?.(rij) ? 'it-rij--anders' : undefined} title={rijAnders?.(rij) ?? undefined}>
                 {metVolgorde && (
                   <td className="it-volgorde">
-                    <button type="button" className="d-icoonknop" aria-label={`${naam(rij)} naar boven`} title="Naar boven"
-                      disabled={schuift || rijIndex === 0} onClick={() => verschuif(rijIndex, -1)}>▲</button>
-                    <button type="button" className="d-icoonknop" aria-label={`${naam(rij)} naar onder`} title="Naar onder"
-                      disabled={schuift || rijIndex === rijen.length - 1} onClick={() => verschuif(rijIndex, 1)}>▼</button>
+                    <select
+                      aria-label={`Volgorde van ${naam(rij)}${context ? ` — ${context}` : ''}`}
+                      value={rijIndex + 1}
+                      disabled={schuift || rijen.length < 2}
+                      onChange={(e) => verschuif(rijIndex, Number(e.target.value) - 1)}
+                    >
+                      {rijen.map((_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}
+                    </select>
                   </td>
                 )}
                 {kolommen.map((k, i) => {
@@ -156,7 +167,7 @@ export function Tabel({ soort, rijen, kolommen, gemeen, wijz, titel, acties, rij
 
       {bewerk && (
         <Venster titel={`${naam(bewerk)} — alle instellingen`} onSluit={() => setBewerkId(null)} breed>
-          <Formulier soort={soort} rij={bewerk} gemeen={gemeen} groepen={groepen} onKlaar={gemeen.onKlaar} onAnnuleer={() => setBewerkId(null)} />
+          <Formulier soort={soort} rij={bewerk} gemeen={gemeen} groepen={groepen} zonder={zonder} onKlaar={gemeen.onKlaar} onAnnuleer={() => setBewerkId(null)} />
         </Venster>
       )}
       {nieuw && ouderId && (
@@ -167,6 +178,8 @@ export function Tabel({ soort, rijen, kolommen, gemeen, wijz, titel, acties, rij
             ouderId={ouderId}
             gemeen={gemeen}
             groepen={groepen}
+            zonder={zonder}
+            doelgroepId={doelgroepId}
             onAnnuleer={() => setNieuw(false)}
             onKlaar={() => {
               setNieuw(false);

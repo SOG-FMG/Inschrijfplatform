@@ -29,10 +29,17 @@ interface FormulierProps {
   onAnnuleer?: () => void;
   /** Extra uitleg bovenaan het formulier. */
   info?: ReactNode;
+  /** Velden die elders op de pagina ingesteld worden: niet tonen en niet versturen. */
+  zonder?: string[];
+  /** Enkel bij een nieuw tijdsblok: het hoort bij deze doelgroep (zie instellingenApi.maak). */
+  doelgroepId?: string;
 }
 
-export function Formulier({ soort, rij, ouderId, gemeen, groepen, onKlaar, onAnnuleer, info }: FormulierProps) {
-  const velden = gemeen.schema[soort];
+export function Formulier({ soort, rij, ouderId, gemeen, groepen, onKlaar, onAnnuleer, info, zonder, doelgroepId }: FormulierProps) {
+  // Een nieuw onderdeel komt onderaan (de backend kiest de volgorde); verplaatsen doe je daarna in de lijst.
+  const weg = useMemo(() => new Set([...(zonder ?? []), ...(rij ? [] : ['volgorde'])]), [zonder, rij]);
+  const alleVelden = gemeen.schema[soort];
+  const velden = useMemo(() => alleVelden.filter((v) => !weg.has(v.naam)), [alleVelden, weg]);
   const begin = beginWaarden(velden, rij);
   const [waarden, setWaarden] = useState<Record<string, unknown>>(begin);
   const [fouten, setFouten] = useState<Record<string, string>>({});
@@ -70,7 +77,7 @@ export function Formulier({ soort, rij, ouderId, gemeen, groepen, onKlaar, onAnn
     try {
       const teVersturen = Object.fromEntries((id ? gewijzigd : bewaarbaar(velden)).map((v) => [v.naam, naarApi(v, waarden[v.naam])]));
       if (id) await instellingenApi.wijzig(soort, id, teVersturen);
-      else await instellingenApi.maak(soort, ouderId ?? null, teVersturen);
+      else await instellingenApi.maak(soort, ouderId ?? null, teVersturen, doelgroepId);
       setMelding({ soort: 'ok', tekst: 'Opgeslagen.' });
       onKlaar();
     } catch (e) {

@@ -6,7 +6,7 @@ import type { InstellingVeld } from '../services/beheerApi';
 
 vi.mock('../services/beheerApi', async (origineel) => ({
   ...(await origineel<typeof import('../services/beheerApi')>()),
-  instellingenApi: { lees: vi.fn(), wijzig: vi.fn(), maak: vi.fn(), verwijder: vi.fn(), uploadLogo: vi.fn(), verwijderLogo: vi.fn() },
+  instellingenApi: { lees: vi.fn(), wijzig: vi.fn(), maak: vi.fn(), verwijder: vi.fn(), doelgroepMomenten: vi.fn(), uploadLogo: vi.fn(), verwijderLogo: vi.fn() },
   kopieerApi: { sessies: vi.fn(), dagdeel: vi.fn() },
 }));
 
@@ -34,7 +34,7 @@ const SCHEMA = {
     // Staat in geen enkele groep: hoort onder "Overige" te komen.
     v('nieuw_in_de_backend', 'Nieuw veld', 'tekst'),
   ],
-  doelgroep: [v('naam', 'Naam', 'tekst', { verplicht: true }), v('beschrijving', 'Beschrijving', 'lang'), v('sessiekeuze', 'Kiest lesjes', 'jaNee'), v('volgorde', 'Volgorde', 'getal')],
+  doelgroep: [v('naam', 'Naam', 'tekst', { verplicht: true }), v('beschrijving', 'Beschrijving', 'lang'), v('sessiekeuze', 'Kiest lesjes', 'jaNee'), v('momenten_modus', 'Momenten', 'keuze', { opties: keuze('alle', 'eigen', 'volgt') }), v('personen_modus', 'Extra personen', 'keuze', { opties: keuze('geen', 'aantal', 'extra') }), v('volgorde', 'Volgorde', 'getal')],
   dag: [v('naam', 'Naam', 'tekst', { verplicht: true }), v('datum', 'Datum', 'datum', { verplicht: true }), v('start_uur', 'Van', 'uur'), v('eind_uur', 'Tot', 'uur'), v('sessiekeuze_tot', 'Lesjes kiezen tot', 'datumtijd'), v('status', 'Status', 'keuze', { opties: keuze('actief', 'geannuleerd') }), v('volgorde', 'Volgorde', 'getal')],
   dagdeel: [v('naam', 'Naam', 'tekst', { verplicht: true }), v('start_uur', 'Van', 'uur'), v('eind_uur', 'Tot', 'uur'), v('capaciteit', 'Max. deelnemers', 'getal'), v('status', 'Status', 'keuze', { opties: keuze('actief', 'geannuleerd') }), v('volgorde', 'Volgorde', 'getal')],
   tijdsblok: [v('naam', 'Naam', 'tekst', { verplicht: true }), v('type', 'Soort', 'keuze', { opties: keuze('keuze', 'programma') }), v('start_uur', 'Van', 'uur'), v('eind_uur', 'Tot', 'uur'), v('verplicht', 'Keuze verplicht', 'jaNee'), v('zichtbaar', 'Zichtbaar', 'jaNee'), v('volgorde', 'Volgorde', 'getal')],
@@ -134,22 +134,24 @@ beforeEach(() => {
   cleanup();
   vi.mocked(instellingenApi.lees).mockReset().mockResolvedValue(data());
   vi.mocked(instellingenApi.wijzig).mockReset().mockResolvedValue({ ok: true });
+  vi.mocked(instellingenApi.maak).mockReset().mockResolvedValue({ id: 'nieuw' });
+  vi.mocked(instellingenApi.doelgroepMomenten).mockReset().mockResolvedValue({ ok: true });
   vi.mocked(kopieerApi.sessies).mockReset().mockResolvedValue({ gekopieerd: 1, overgeslagen: [] });
   location.hash = '';
 });
 
-test('tabblad Sessies: per dagdeel een tabel per tijdsblok, met de kolommen naast elkaar', async () => {
+test('tabblad Sessies: tabbladen dag → moment → doelgroep, en per tijdsblok een tabel met de kolommen naast elkaar', async () => {
   await toon();
 
-  // De eerste dag staat open, de tweede niet.
-  expect(screen.getByText('Zaterdag 23 januari').closest('details')!.open).toBe(true);
-  expect(screen.getByText('Zaterdag 6 maart').closest('details')!.open).toBe(false);
-  expect(screen.getByText(/2 moment\(en\) · 3 sessie\(s\) · 18 ingeschreven/)).toBeTruthy();
+  const tabs = (label: string) => within(screen.getByRole('tablist', { name: label })).getAllByRole('tab');
+  expect(tabs('Dag').map((t) => t.textContent)).toEqual([expect.stringMatching(/^Zaterdag 23 januari.*3 sessies/), expect.stringMatching(/^Zaterdag 6 maart.*0 sessies/)]);
+  expect(tabs('Moment').map((t) => t.textContent)).toEqual([expect.stringMatching(/^Voormiddag.*3 sessies/), expect.stringMatching(/^Namiddag.*0 sessies/)]);
+  expect(tabs('Doelgroep').map((t) => t.textContent)).toEqual([expect.stringMatching(/^A-stroom/)]);
 
   // Per tijdsblok een eigen tabel, met de kolommen in de gevraagde volgorde.
   const blok1 = cel('Naam', 'Latijn').closest('.it-tabel') as HTMLElement;
   expect(within(blok1).getByRole('heading', { level: 4 }).textContent).toMatch(/Keuzelesje 1\s*10:30–11:15/);
-  expect(within(blok1).getAllByRole('columnheader').map((c) => c.textContent)).toEqual(['Orde', 'Naam', 'Lokaal', 'Leerkracht', 'Ingeschreven', 'Maximum', 'Acties']);
+  expect(within(blok1).getAllByRole('columnheader').map((c) => c.textContent)).toEqual(['Volgorde', 'Naam', 'Lokaal', 'Leerkracht', 'Ingeschreven', 'Maximum', 'Acties']);
   const rijen = within(blok1).getAllByRole('row').slice(1);
   expect(rijen).toHaveLength(2);
   expect(cel('Naam', 'Latijn')).toHaveProperty('value', 'Latijn');
@@ -164,8 +166,13 @@ test('tabblad Sessies: per dagdeel een tabel per tijdsblok, met de kolommen naas
   // Dezelfde titel in een ander blok is een aparte rij, met een eigen naam voor de schermlezer.
   expect(cel('Maximum', 'Latijn', 'Voormiddag Keuzelesje 2')).toHaveProperty('value', '20');
 
-  // Lege tijdsblokken zeggen dat ze leeg zijn (Namiddag, en de tweede dag).
-  expect(screen.getAllByText('Nog geen sessies in Keuzelesje 1.')).toHaveLength(2);
+  // Een ander moment: enkel de tijdsblokken van dat moment.
+  fireEvent.click(tabs('Moment')[1]);
+  expect(screen.getByText('Nog geen sessies in Keuzelesje 1.')).toBeTruthy();
+  expect(screen.queryByLabelText(/Naam van Latijn/)).toBeNull();
+  // Een andere dag begint bij haar eerste moment.
+  fireEvent.click(tabs('Dag')[1]);
+  expect(tabs('Moment').map((t) => t.textContent)).toEqual([expect.stringMatching(/^Voormiddag/)]);
 });
 
 test('maximum en leerkracht aanpassen in de tabel, dan in één keer bewaren', async () => {
@@ -211,19 +218,31 @@ test('een sessie kopiëren: eerst het moment, dan het tijdsblok', async () => {
   await waitFor(() => expect(kopieerApi.sessies).toHaveBeenCalledWith(['s1'], ['t2', 't4']));
 });
 
-test('volgorde van sessies met de pijltjes in de lijst zelf', async () => {
+test('volgorde van sessies met de keuzelijst in de lijst zelf', async () => {
   await toon();
-  const rijen = within(cel('Naam', 'Latijn').closest('.it-tabel') as HTMLElement).getAllByRole('row').slice(1);
+  const keuze = screen.getByLabelText('Volgorde van Wetenschappen — Voormiddag Keuzelesje 1') as HTMLSelectElement;
+  expect(keuze.value).toBe('2');
+  expect([...keuze.options].map((o) => o.value)).toEqual(['1', '2']);
 
-  // Bovenaan kan je niet hoger, onderaan niet lager.
-  expect(within(rijen[0]).getByRole('button', { name: 'Latijn naar boven' })).toHaveProperty('disabled', true);
-  expect(within(rijen[1]).getByRole('button', { name: 'Wetenschappen naar onder' })).toHaveProperty('disabled', true);
-
-  fireEvent.click(within(rijen[1]).getByRole('button', { name: 'Wetenschappen naar boven' }));
+  fireEvent.change(keuze, { target: { value: '1' } });
   await waitFor(() => expect(instellingenApi.wijzig).toHaveBeenCalledWith('sessie', 's2', { volgorde: 1 }));
   expect(instellingenApi.wijzig).toHaveBeenCalledWith('sessie', 's1', { volgorde: 2 });
   expect(instellingenApi.wijzig).toHaveBeenCalledTimes(2); // enkel wat echt wijzigt
   expect(instellingenApi.lees).toHaveBeenCalledTimes(2); // opnieuw ingelezen
+});
+
+test('een nieuwe sessie: zonder volgorde, de backend zet ze onderaan', async () => {
+  await toon();
+  const blok1 = cel('Naam', 'Latijn').closest('.it-tabel') as HTMLElement;
+  fireEvent.click(within(blok1).getByRole('button', { name: '+ Sessie toevoegen' }));
+  const venster = await waitFor(() => document.querySelector('dialog.d-venster') as HTMLElement);
+  expect(within(venster).queryByLabelText(/Volgorde/)).toBeNull();
+  fireEvent.change(within(venster).getByLabelText(/Titel/), { target: { value: 'Robotica' } });
+  fireEvent.click(within(venster).getByRole('button', { name: 'Toevoegen', hidden: true }));
+  await waitFor(() => expect(instellingenApi.maak).toHaveBeenCalled());
+  const [soort, ouder, waarden] = vi.mocked(instellingenApi.maak).mock.calls[0];
+  expect([soort, ouder, waarden.titel]).toEqual(['sessie', 't1', 'Robotica']);
+  expect(waarden).not.toHaveProperty('volgorde');
 });
 
 test('“Meer…” opent de volledige sessie en blijft na opslaan de bijgewerkte rij volgen', async () => {
@@ -272,15 +291,86 @@ test('tabblad Algemeen: velden in groepen, zelden gebruikte ingeklapt, nieuwe ve
 
 test('tabbladen blijven staan na herladen, via het adres', async () => {
   await toon();
+  expect(screen.getAllByRole('tab').slice(0, 8).map((t) => t.textContent)).toEqual(
+    ['Algemeen', 'Doelgroepen', 'Dagen', 'Momenten', 'Tijdsblokken', 'Sessies', 'Lokalen', 'Soorten sessie'],
+  );
   fireEvent.click(screen.getByRole('tab', { name: 'Momenten' }));
   expect(location.hash).toBe('#momenten');
   const dag1 = screen.getByRole('heading', { name: /Zaterdag 23 januari/ }).closest('.d-kaart') as HTMLElement;
-  expect(within(dag1).getByRole('heading', { name: 'Tijdsblokken in Voormiddag' })).toBeTruthy();
   expect(within(dag1).getByLabelText('Maximum van Voormiddag — Zaterdag 23 januari')).toHaveProperty('value', '250');
+  // Momenten zijn voor alle doelgroepen; de tijdsblokken staan op hun eigen tabblad.
+  expect(within(dag1).queryByText('Keuzelesje 1')).toBeNull();
+  expect(within(dag1).getAllByText('alle doelgroepen')).toHaveLength(2);
 
   cleanup();
   await toon();
   expect(screen.getByRole('tab', { name: 'Momenten' }).getAttribute('aria-selected')).toBe('true');
+});
+
+/** Ouders en Kinderen, elk met een eigen keuze: Ouders krijgt Keuzelesje 1, Kinderen Keuzelesje 2. */
+const tweeGroepen = () => ({
+  ...data(),
+  evenement: { ...data().evenement, doelgroepen_na_elkaar: 0, moment_samen: 0, doelgroepen_dubbel: 0, moment_automatisch: 0 },
+  doelgroepen: [
+    { doelgroep_id: 'o', naam: 'Ouders', beschrijving: '', sessiekeuze: 1, volgorde: 1, momenten_modus: 'eigen', volgt_doelgroep_id: null, personen_modus: 'geen' },
+    { doelgroep_id: 'k', naam: 'Kinderen', beschrijving: '', sessiekeuze: 1, volgorde: 2, momenten_modus: 'eigen', volgt_doelgroep_id: null, personen_modus: 'geen' },
+  ],
+  doelgroepMomenten: { o: { dagdelen: ['dd1'], tijdsblokken: ['t1'] }, k: { dagdelen: ['dd1'], tijdsblokken: ['t2'] } },
+});
+
+test('Sessies met doelgroepen: elke doelgroep ziet enkel haar eigen tijdsblokken', async () => {
+  vi.mocked(instellingenApi.lees).mockResolvedValue(tweeGroepen());
+  await toon();
+  const doelgroep = () => within(screen.getByRole('tablist', { name: 'Doelgroep' })).getAllByRole('tab');
+  expect(doelgroep().map((t) => t.textContent)).toEqual([expect.stringMatching(/^Ouders.*2 sessies/), expect.stringMatching(/^Kinderen.*1 sessies/)]);
+  expect(cel('Naam', 'Latijn')).toBeTruthy();
+  expect(screen.queryByLabelText('Naam van Latijn — Voormiddag Keuzelesje 2')).toBeNull();
+
+  fireEvent.click(doelgroep()[1]);
+  expect(cel('Naam', 'Latijn', 'Voormiddag Keuzelesje 2')).toBeTruthy();
+  expect(screen.queryByLabelText('Naam van Wetenschappen — Voormiddag Keuzelesje 1')).toBeNull();
+  // Niemand krijgt de namiddag.
+  fireEvent.click(within(screen.getByRole('tablist', { name: 'Moment' })).getAllByRole('tab')[1]);
+  expect(screen.getByText(/Geen enkele doelgroep krijgt dit moment/)).toBeTruthy();
+});
+
+test('Tijdsblokken: per doelgroep het programma, delen met een andere doelgroep, en een nieuw tijdsblok voor die doelgroep', async () => {
+  vi.mocked(instellingenApi.lees).mockResolvedValue(tweeGroepen());
+  await toon();
+  fireEvent.click(screen.getByRole('tab', { name: 'Tijdsblokken' }));
+  const paneel = screen.getByRole('tabpanel', { name: 'Programma van Ouders' });
+  expect((within(paneel).getByRole('radio', { name: /Een eigen keuze/ }) as HTMLInputElement).checked).toBe(true);
+  expect((within(paneel).getByLabelText('Ouders krijgt Voormiddag — Zaterdag 23 januari') as HTMLInputElement).checked).toBe(true);
+  expect((within(paneel).getByLabelText('Ouders krijgt Namiddag — Zaterdag 23 januari') as HTMLInputElement).checked).toBe(false);
+  expect(within(paneel).getByLabelText('Naam van Keuzelesje 1 — Zaterdag 23 januari Voormiddag')).toBeTruthy();
+  expect(within(paneel).queryByLabelText('Naam van Keuzelesje 2 — Zaterdag 23 januari Voormiddag')).toBeNull();
+  expect(within(paneel).getByText(/Ook in dit moment, voor andere doelgroepen/).parentElement!.textContent).toMatch(/Keuzelesje 2.*Kinderen/);
+
+  // Keuzelesje 1 ook voor Kinderen: bewaart het programma van Kinderen.
+  fireEvent.click(within(paneel).getByLabelText('Keuzelesje 1 ook voor Kinderen'));
+  await waitFor(() => expect(instellingenApi.doelgroepMomenten).toHaveBeenCalledWith('k', ['dd1'], ['t2', 't1']));
+  expect(instellingenApi.wijzig).toHaveBeenCalledWith('doelgroep', 'k', { momenten_modus: 'eigen', volgt_doelgroep_id: null });
+
+  // Een nieuw tijdsblok hoort bij Ouders.
+  fireEvent.click(within(paneel).getAllByRole('button', { name: '+ Tijdsblok toevoegen' })[0]);
+  const venster = await waitFor(() => document.querySelector('dialog.d-venster') as HTMLElement);
+  fireEvent.change(within(venster).getByLabelText(/Naam/), { target: { value: 'Rondleiding' } });
+  fireEvent.click(within(venster).getByRole('button', { name: 'Toevoegen', hidden: true }));
+  await waitFor(() => expect(instellingenApi.maak).toHaveBeenCalled());
+  const [soort, ouder, waarden, doelgroepId] = vi.mocked(instellingenApi.maak).mock.calls[0];
+  expect([soort, ouder, doelgroepId]).toEqual(['tijdsblok', 'dd1', 'o']);
+  expect(waarden).not.toHaveProperty('volgorde');
+});
+
+test('Doelgroepen: hoe het formulier de doelgroepen vraagt, staat bovenaan en bewaart meteen', async () => {
+  vi.mocked(instellingenApi.lees).mockResolvedValue(tweeGroepen());
+  await toon();
+  fireEvent.click(screen.getByRole('tab', { name: 'Doelgroepen' }));
+  expect((screen.getByRole('radio', { name: /De deelnemer kiest één doelgroep/ }) as HTMLInputElement).checked).toBe(true);
+  fireEvent.click(screen.getByRole('radio', { name: /Alle doelgroepen na elkaar bevragen/ }));
+  await waitFor(() => expect(instellingenApi.wijzig).toHaveBeenCalledWith('evenement', 'ev1', { doelgroepen_na_elkaar: true }));
+  // Het programma van een doelgroep staat niet meer achter Meer… (dat is het tabblad Tijdsblokken).
+  expect(screen.getAllByRole('columnheader').map((c) => c.textContent)).toContain('Volgorde');
 });
 
 test('zonder schrijfrechten is er niets aan te passen', async () => {

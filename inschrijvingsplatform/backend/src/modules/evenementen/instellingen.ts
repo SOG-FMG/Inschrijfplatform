@@ -583,7 +583,14 @@ export async function wijzig(env: Env, g: Gebruiker, soort: Soort, id: string, i
   return { ok: true };
 }
 
-export async function maak(env: Env, g: Gebruiker, soort: Soort, ouderId: string | null, invoer: Record<string, unknown>, ip: string | null) {
+/**
+ * Een nieuw onderdeel aanmaken. Zonder meegegeven volgorde komt het onderaan bij zijn broers (hoogste volgorde + 1),
+ * zodat een nieuwe sessie of een nieuw tijdsblok niet bovenaan tussen de bestaande springt.
+ *
+ * `voorDoelgroep` (enkel bij een tijdsblok): het tijdsblok is gemaakt vanuit het programma van die doelgroep. Het hoort
+ * dan bij die doelgroep, en niet bij de doelgroepen van het vorige tijdsblok.
+ */
+export async function maak(env: Env, g: Gebruiker, soort: Soort, ouderId: string | null, invoer: Record<string, unknown>, ip: string | null, voorDoelgroep: string | null = null) {
   const def = SCHEMA[soort];
   let evenementId: string | null = null;
   if (def.schoolbreed) {
@@ -603,14 +610,31 @@ export async function maak(env: Env, g: Gebruiker, soort: Soort, ouderId: string
   const kol: Record<string, unknown> = { [def.id]: id, ...waarden };
   if (def.ouder) kol[def.ouder.kolom] = ouderId;
   if (def.gewijzigd) kol.created_by = g.gebruikerId;
+  if (def.ouder && def.velden.some((v) => v.naam === 'volgorde') && !Object.prototype.hasOwnProperty.call(invoer ?? {}, 'volgorde')) {
+    const r = await env.DB.prepare(`select coalesce(max(volgorde), 0) + 1 as n from ${def.tabel} where ${def.ouder.kolom} = ?`)
+      .bind(ouderId).first<{ n: number }>();
+    kol.volgorde = r?.n ?? 1;
+  }
+  if (voorDoelgroep && soort === 'tijdsblok') {
+    const r = await env.DB.prepare(`select 1 from doelgroepen where doelgroep_id = ? and evenement_id = ?`).bind(voorDoelgroep, evenementId).first();
+    if (!r) throw new ValidatieFout({ algemeen: 'Die doelgroep hoort niet bij dit evenement.' });
+  }
   const namen = Object.keys(kol);
   try {
     await env.DB.batch([
       env.DB.prepare(`insert into ${def.tabel} (${namen.join(', ')}) values (${namen.map(() => '?').join(', ')})`).bind(...namen.map((k) => kol[k])),
-      // Een nieuw tijdsblok krijgt de doelgroepen van het laatste tijdsblok in hetzelfde moment (zelfde volgorde als
+      // Vanuit het programma van een doelgroep: enkel die doelgroep krijgt het tijdsblok. Heeft ze nog geen eigen
+      // keuze van tijdsblokken, dan ziet ze al alle tijdsblokken en hoeft er niets bij.
+      ...(soort === 'tijdsblok' && voorDoelgroep
+        ? [env.DB.prepare(
+            `insert or ignore into tijdsblok_doelgroepen (tijdsblok_id, doelgroep_id)
+             select ?1, ?2 where exists (select 1 from tijdsblok_doelgroepen where doelgroep_id = ?2)`,
+          ).bind(id, voorDoelgroep)]
+        : []),
+      // Anders krijgt een nieuw tijdsblok de doelgroepen van het laatste tijdsblok in hetzelfde moment (zelfde volgorde als
       // het scherm). Enkel doelgroepen met een eigen keuze van tijdsblokken staan in die tabel; voor de rest geldt
       // "alle tijdsblokken", en daar hoort het nieuwe dus al vanzelf bij.
-      ...(soort === 'tijdsblok'
+      ...(soort === 'tijdsblok' && !voorDoelgroep
         ? [env.DB.prepare(
             `insert or ignore into tijdsblok_doelgroepen (tijdsblok_id, doelgroep_id)
              select ?1, doelgroep_id from tijdsblok_doelgroepen where tijdsblok_id = (

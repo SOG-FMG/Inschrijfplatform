@@ -5,11 +5,10 @@ import { etiketUrl } from './Etiketten';
 import { Formulier, type Groep } from './instellingen/Formulier';
 import { KopieerDagdeel } from './instellingen/Kopieren';
 import { LokaalOpCode } from './instellingen/LokaalOpCode';
-import { useBlokDoelgroepen } from './instellingen/BlokDoelgroepen';
+import { Pillen, useProgrammas } from './instellingen/BlokDoelgroepen';
 import { DoelgroepenNaElkaar } from './instellingen/DoelgroepenNaElkaar';
-import { MomentDoelgroepen } from './instellingen/MomentDoelgroepen';
-import { ProgrammaRooster } from './instellingen/ProgrammaRooster';
-import { Sessies } from './instellingen/Sessies';
+import { Sessies, type SessiePlek } from './instellingen/Sessies';
+import { Tijdsblokken } from './instellingen/Tijdsblokken';
 import { Tabel, type Kolom } from './instellingen/Tabel';
 import { type Gemeen, type Opties, type Rij, type Schema, useWijzigingen } from './instellingen/velden';
 import { rapportUrl } from './Rapporten';
@@ -18,9 +17,10 @@ import { datum, Link, Melding, STATUSNAAM } from './ui';
 /**
  * Instellingen van één evenement (/dashboard/evenementen/<id>), in tabbladen.
  *
- * Sessies staat achteraan maar gaat als eerste open: dat is het werk dat terugkomt (namen, lokalen,
- * leerkrachten, maxima). De tabbladen ervoor stel je meestal één keer in. De formulieren en tabellen
- * worden opgebouwd uit het schema dat de API meestuurt (backend/src/modules/evenementen/instellingen.ts).
+ * De tabbladen volgen de volgorde waarin je een evenement opbouwt: Doelgroepen → Dagen → Momenten (voor alle
+ * doelgroepen) → Tijdsblokken (per doelgroep) → Sessies (dag → moment → doelgroep). Sessies gaat als eerste open:
+ * dat is het werk dat terugkomt (namen, lokalen, leerkrachten, maxima). De formulieren en tabellen worden opgebouwd
+ * uit het schema dat de API meestuurt (backend/src/modules/evenementen/instellingen.ts).
  *
  * De oude pagina met alles onder elkaar blijft bestaan op .../instelOud (InstellingenOud.tsx).
  */
@@ -30,21 +30,29 @@ const TABS = [
   { id: 'doelgroepen', label: 'Doelgroepen' },
   { id: 'dagen', label: 'Dagen' },
   { id: 'momenten', label: 'Momenten' },
+  { id: 'tijdsblokken', label: 'Tijdsblokken' },
+  { id: 'sessies', label: 'Sessies' },
   { id: 'lokalen', label: 'Lokalen' },
   { id: 'soorten', label: 'Soorten sessie' },
-  { id: 'sessies', label: 'Sessies' },
 ] as const;
 type Tab = (typeof TABS)[number]['id'];
 
 /** Het evenement heeft veel velden; wat je zelden aanraakt begint ingeklapt. */
 const EVENEMENT_GROEPEN: Groep[] = [
   { titel: 'Het evenement', velden: ['titel', 'slug', 'status', 'type_evenement', 'organisator', 'start_datum', 'eind_datum', 'omschrijving'] },
-  { titel: 'Inschrijven', velden: ['inschrijving_vanaf', 'inschrijving_tot', 'deelnemer_type', 'max_dagdelen', 'leerjaar_opties', 'voorinschrijving', 'doelgroepen_na_elkaar', 'doelgroepen_dubbel', 'moment_samen', 'moment_automatisch'] },
+  { titel: 'Inschrijven', velden: ['inschrijving_vanaf', 'inschrijving_tot', 'deelnemer_type', 'max_dagdelen', 'leerjaar_opties', 'voorinschrijving'] },
   { titel: 'Teksten op het formulier', velden: ['tekst_gegevens_titel', 'tekst_doelgroep_vraag', 'tekst_moment_titel', 'tekst_moment_vraag', 'tekst_keuzes_titel', 'tekst_keuzes_info', 'tekst_geen_keuze', 'tekst_bevestiging', 'tekst_privacy_akkoord'], dicht: true },
   { titel: 'Contact, privacy en bewaren', velden: ['contact_email', 'privacy_tekst', 'bewaartermijn_dagen'], dicht: true },
   { titel: 'Huisstijl op het formulier', velden: ['logo', 'logo_hoogte', 'icoon', 'kleur_primair', 'kleur_accent'], dicht: true },
   { titel: 'Interne opmerkingen', velden: ['opmerkingen'], dicht: true },
 ];
+
+/** Hoe het formulier de doelgroepen vraagt: staat bovenaan het tabblad Doelgroepen (DoelgroepenNaElkaar). */
+const DOELGROEP_WIJZE = ['doelgroepen_na_elkaar', 'doelgroepen_dubbel', 'moment_samen', 'moment_automatisch'];
+/** Het programma van een doelgroep stel je in op het tabblad Tijdsblokken. */
+const DOELGROEP_PROGRAMMA = ['momenten_modus', 'volgt_doelgroep_id'];
+/** De volgorde zet je met de keuzelijst vooraan in de tabel. */
+const ZONDER_VOLGORDE = ['volgorde'];
 
 /** "18 / 20", met de wachtlijst eronder. */
 function telling(rij: Rij): ReactNode {
@@ -59,10 +67,10 @@ function telling(rij: Rij): ReactNode {
 }
 
 const DOELGROEP_KOLOMMEN: Kolom[] = [
-  { veld: 'naam', breedte: '25%' },
-  { veld: 'beschrijving', breedte: '45%' },
+  { veld: 'naam', breedte: '22%' },
+  { veld: 'beschrijving', breedte: '35%' },
   { veld: 'sessiekeuze', breedte: '8em' },
-  { veld: 'volgorde', breedte: '6em' },
+  { veld: 'personen_modus', breedte: '16em' },
 ];
 
 const DAG_KOLOMMEN: Kolom[] = [
@@ -72,7 +80,6 @@ const DAG_KOLOMMEN: Kolom[] = [
   { veld: 'eind_uur', breedte: '7em' },
   { veld: 'sessiekeuze_tot', breedte: '13em' },
   { veld: 'status', breedte: '9em' },
-  { veld: 'volgorde', breedte: '6em' },
 ];
 
 const DAGDEEL_KOLOMMEN: Kolom[] = [
@@ -82,7 +89,6 @@ const DAGDEEL_KOLOMMEN: Kolom[] = [
   { veld: 'capaciteit', kop: 'Maximum', breedte: '7em' },
   { kop: 'Ingeschreven', getal: true, breedte: '9em', cel: telling },
   { veld: 'status', breedte: '9em' },
-  { veld: 'volgorde', breedte: '6em' },
 ];
 
 const LOKAAL_KOLOMMEN: Kolom[] = [
@@ -101,16 +107,6 @@ const SOORT_KOLOMMEN: Kolom[] = [
   { kop: 'Gebruikt', getal: true, breedte: '8em', cel: (r) => <>{r.gebruik} sessie(s)</> },
 ];
 
-const TIJDSBLOK_KOLOMMEN: Kolom[] = [
-  { veld: 'naam', breedte: '26%' },
-  { veld: 'type', kop: 'Soort', breedte: '14em' },
-  { veld: 'start_uur', breedte: '7em' },
-  { veld: 'eind_uur', breedte: '7em' },
-  { veld: 'verplicht', breedte: '8em' },
-  { veld: 'zichtbaar', breedte: '8em' },
-  { veld: 'volgorde', breedte: '6em' },
-];
-
 const beginTab = (): Tab => {
   const h = location.hash.replace('#', '');
   return TABS.some((t) => t.id === h) ? (h as Tab) : 'sessies';
@@ -118,9 +114,6 @@ const beginTab = (): Tab => {
 
 const GEEN: Rij[] = [];
 const GEEN_SELECTIES = {};
-
-/** Subtabblad in Momenten voor het rooster met de programma's per moment (geen geldige doelgroep-id). */
-const PROGRAMMAS = '__programmas';
 
 // ---------------------------------------------------------------------------
 export function Instellingen({ evenementId, naVerandering }: { evenementId: string; naVerandering: () => void }) {
@@ -130,8 +123,8 @@ export function Instellingen({ evenementId, naVerandering }: { evenementId: stri
   const [melding, setMelding] = useState<{ soort: 'ok' | 'fout'; tekst: ReactNode } | null>(null);
   const [kopie, setKopie] = useState<{ dagdeel: Rij; dag: Rij } | null>(null);
   const [opCode, setOpCode] = useState<Rij | null>(null);
-  // Subtabblad in Momenten: '' = de momenten en tijdsblokken zelf (subtabblad Tijdsblokken), PROGRAMMAS = het rooster per moment, anders de id van een doelgroep.
-  const [momentGroep, setMomentGroep] = useState('');
+  // Welke dag, welk moment en welke doelgroep open staan op het tabblad Sessies.
+  const [plek, setPlek] = useState<SessiePlek>({});
 
   const laad = useCallback(() => {
     instellingenApi
@@ -151,11 +144,10 @@ export function Instellingen({ evenementId, naVerandering }: { evenementId: stri
   }, [laad, naVerandering]);
 
   const wijz = useWijzigingen(data?.schema as Schema, herlaad);
-  const blokGroepen = useBlokDoelgroepen({
+  const prog = useProgrammas({
     doelgroepen: data?.doelgroepen ?? GEEN,
     dagen: data?.dagen ?? GEEN,
     selecties: data?.doelgroepMomenten ?? GEEN_SELECTIES,
-    kanSchrijven: !!data?.kanSchrijven,
     onKlaar: herlaad,
   });
 
@@ -183,8 +175,12 @@ export function Instellingen({ evenementId, naVerandering }: { evenementId: stri
   const kiesTab = (t: Tab) => {
     setTab(t);
     setMelding(null);
+    prog.wisFout();
     history.replaceState(null, '', `${location.pathname}#${t}`);
   };
+  const doelgroepen = data.doelgroepen as Rij[];
+  /** Dagen buiten de periode van het evenement: meestal een tikfout in het jaar. */
+  const buiten = (data.dagen as Rij[]).filter((d) => d.datum < ev.start_datum || d.datum > ev.eind_datum);
 
   const bewaarAlles = async () => {
     const f = await wijz.bewaar();
@@ -235,109 +231,64 @@ export function Instellingen({ evenementId, naVerandering }: { evenementId: stri
         <>
           {data.kanSchrijven && (
             <p className="d-klein">
-              Klik een dag open. Naam, lokaal, leerkracht en maximum pas je rechtstreeks in de tabel aan en bewaar je bovenaan;
-              al de rest van een sessie staat achter <strong>Meer…</strong>.
+              Kies de dag, het moment{doelgroepen.length > 0 && ' en de doelgroep'}. Naam, lokaal, leerkracht en maximum pas je
+              rechtstreeks in de tabel aan en bewaar je bovenaan; al de rest van een sessie staat achter <strong>Meer…</strong>.
+              Een nieuwe sessie komt onderaan.
             </p>
           )}
-          <Sessies dagen={data.dagen} gemeen={gemeen} wijz={wijz} />
+          <Sessies dagen={data.dagen} doelgroepen={doelgroepen} gemeen={gemeen} wijz={wijz} prog={prog} plek={plek} setPlek={setPlek} />
         </>
       )}
 
       {tab === 'algemeen' && (
         <div className="d-kaart">
-          <Formulier soort="evenement" rij={ev} gemeen={gemeen} groepen={EVENEMENT_GROEPEN} onKlaar={herlaad} />
+          <p className="d-klein">Hoe het formulier de doelgroepen vraagt, stel je in op het tabblad <strong>Doelgroepen</strong>.</p>
+          <Formulier soort="evenement" rij={ev} gemeen={gemeen} groepen={EVENEMENT_GROEPEN} zonder={DOELGROEP_WIJZE} onKlaar={herlaad} />
         </div>
       )}
 
       {tab === 'doelgroepen' && (
-        <div className="d-kaart">
-          <p className="d-klein">Doelgroepen bepalen welke sessies iemand ziet. Zonder doelgroepen ziet iedereen dezelfde sessies.</p>
-          <Tabel
-            soort="doelgroep"
-            rijen={data.doelgroepen}
-            kolommen={DOELGROEP_KOLOMMEN}
-            gemeen={gemeen}
-            wijz={wijz}
-            ouderId={ev.evenement_id}
-            leeg="Geen doelgroepen: iedereen ziet dezelfde sessies."
-          />
-        </div>
+        <>
+          {doelgroepen.length > 0 && <DoelgroepenNaElkaar evenement={ev} aantalDoelgroepen={doelgroepen.length} gemeen={gemeen} onKlaar={herlaad} />}
+          <div className="d-kaart">
+            <p className="d-klein">
+              Doelgroepen bepalen wie welk programma krijgt. Zonder doelgroepen ziet iedereen dezelfde sessies. Welke momenten en
+              tijdsblokken een doelgroep krijgt, stel je in op het tabblad <strong>Tijdsblokken</strong>.
+            </p>
+            <Tabel
+              soort="doelgroep"
+              rijen={doelgroepen}
+              kolommen={DOELGROEP_KOLOMMEN}
+              gemeen={gemeen}
+              wijz={wijz}
+              volgorde
+              zonder={[...DOELGROEP_PROGRAMMA, ...ZONDER_VOLGORDE]}
+              ouderId={ev.evenement_id}
+              leeg="Geen doelgroepen: iedereen ziet dezelfde sessies."
+            />
+          </div>
+        </>
       )}
 
       {tab === 'dagen' && (
         <div className="d-kaart">
           <p className="d-klein">De dagen van het evenement. De momenten (voormiddag, namiddag …) stel je in op het tabblad Momenten.</p>
-          <Tabel soort="dag" rijen={data.dagen} kolommen={DAG_KOLOMMEN} gemeen={gemeen} wijz={wijz} ouderId={ev.evenement_id} />
+          {buiten.length > 0 && (
+            <Melding soort="let-op">
+              {buiten.map((d) => `${d.naam} (${datum(d.datum)})`).join(', ')} valt buiten het evenement
+              ({datum(ev.start_datum)} – {datum(ev.eind_datum)}). Klopt het jaar?
+            </Melding>
+          )}
+          <Tabel soort="dag" rijen={data.dagen} kolommen={DAG_KOLOMMEN} gemeen={gemeen} wijz={wijz} volgorde zonder={ZONDER_VOLGORDE} ouderId={ev.evenement_id} />
         </div>
       )}
 
       {tab === 'momenten' && (
-        <DoelgroepenNaElkaar evenement={ev} aantalDoelgroepen={data.doelgroepen.length} gemeen={gemeen} onKlaar={herlaad} />
-      )}
-
-      {tab === 'momenten' && data.doelgroepen.length > 0 && (
-        <div className="d-tabs d-tabs--fiche it-subtabs" role="tablist" aria-label="Doelgroep">
-          <button type="button" role="tab" aria-selected={momentGroep === ''} className={momentGroep === '' ? 'actief' : undefined} onClick={() => setMomentGroep('')}>
-            Tijdsblokken
-          </button>
-          {data.doelgroepen.length >= 2 && (
-            <button type="button" role="tab" aria-selected={momentGroep === PROGRAMMAS} className={momentGroep === PROGRAMMAS ? 'actief' : undefined} onClick={() => setMomentGroep(PROGRAMMAS)}>
-              Programma's
-            </button>
-          )}
-          {(data.doelgroepen as Rij[]).map((g) => (
-            <button
-              key={String(g.doelgroep_id)}
-              type="button"
-              role="tab"
-              aria-selected={momentGroep === g.doelgroep_id}
-              className={momentGroep === g.doelgroep_id ? 'actief' : undefined}
-              onClick={() => setMomentGroep(String(g.doelgroep_id))}
-            >
-              {String(g.naam)}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {tab === 'momenten' && momentGroep === PROGRAMMAS && (
-        <ProgrammaRooster
-          // Na bewaren of een wijziging elders opnieuw beginnen van wat in de databank staat.
-          key={JSON.stringify([data.doelgroepMomenten, (data.doelgroepen as Rij[]).map((g) => [g.momenten_modus, g.volgt_doelgroep_id])])}
-          doelgroepen={data.doelgroepen}
-          dagen={data.dagen}
-          selecties={data.doelgroepMomenten ?? {}}
-          gemeen={gemeen}
-          onKlaar={herlaad}
-        />
-      )}
-
-      {tab === 'momenten' && momentGroep !== '' && momentGroep !== PROGRAMMAS && (() => {
-        const g = (data.doelgroepen as Rij[]).find((d) => d.doelgroep_id === momentGroep);
-        if (!g) return <Melding>Deze doelgroep bestaat niet meer.</Melding>;
-        return (
-          <MomentDoelgroepen
-            key={String(g.doelgroep_id)}
-            doelgroep={g}
-            doelgroepen={data.doelgroepen}
-            dagen={data.dagen}
-            selectie={data.doelgroepMomenten?.[String(g.doelgroep_id)] ?? { dagdelen: [], tijdsblokken: [] }}
-            gemeen={gemeen}
-            onKlaar={herlaad}
-          />
-        );
-      })()}
-
-      {tab === 'momenten' && momentGroep === '' && (
         <>
-          {data.doelgroepen.length > 0 && (
-            <p className="d-klein">
-              In de kolom <strong>Doelgroepen</strong> vink je aan welke doelgroepen een tijdsblok zien; dat bewaart meteen en
-              is hetzelfde als de vinkjes in <strong>Programma's</strong>. Een nieuw tijdsblok krijgt de doelgroepen van het
-              laatste tijdsblok in hetzelfde moment.
-            </p>
-          )}
-          {blokGroepen.fout && <Melding soort="let-op">{blokGroepen.fout}</Melding>}
+          <p className="d-klein">
+            Per dag de momenten (bv. voormiddag, avond). Een moment geldt voor alle doelgroepen
+            {doelgroepen.length > 0 && <>; wie het krijgt en wat er binnen een moment gebeurt, stel je in bij <strong>Tijdsblokken</strong> (kolom <em>Voor</em>)</>}.
+          </p>
           {data.dagen.length === 0 ? (
             <Melding>Er zijn nog geen dagen. Voeg er eerst een toe op het tabblad <strong>Dagen</strong>.</Melding>
           ) : (
@@ -349,33 +300,39 @@ export function Instellingen({ evenementId, naVerandering }: { evenementId: stri
                 <Tabel
                   soort="dagdeel"
                   rijen={dag.dagdelen}
-                  kolommen={DAGDEEL_KOLOMMEN}
+                  kolommen={doelgroepen.length
+                    ? [...DAGDEEL_KOLOMMEN, { kop: 'Voor', breedte: '14em', cel: (dd: Rij) => <Pillen ids={prog.voorMoment(dd)} doelgroepen={doelgroepen} /> }]
+                    : DAGDEEL_KOLOMMEN}
                   gemeen={gemeen}
                   wijz={wijz}
+                  volgorde
+                  zonder={ZONDER_VOLGORDE}
                   ouderId={dag.dag_id}
                   context={dag.naam}
+                  leeg="Nog geen momenten op deze dag."
                   rijActies={(dd) => (
                     <button type="button" className="d-link" onClick={() => setKopie({ dagdeel: dd, dag })}>Kopiëren</button>
                   )}
                 />
-                {dag.dagdelen.map((dd: Rij) => (
-                  <Tabel
-                    key={dd.dagdeel_id}
-                    soort="tijdsblok"
-                    rijen={dd.tijdsblokken}
-                    kolommen={data.doelgroepen.length ? [...TIJDSBLOK_KOLOMMEN, { kop: 'Doelgroepen', breedte: '16em', cel: blokGroepen.cel(dd) }] : TIJDSBLOK_KOLOMMEN}
-                    gemeen={gemeen}
-                    wijz={wijz}
-                    ouderId={dd.dagdeel_id}
-                    context={`${dag.naam} ${dd.naam}`}
-                    titel={<>Tijdsblokken in {dd.naam}</>}
-                    leeg={<>Nog geen tijdsblokken in {dd.naam}.</>}
-                  />
-                ))}
               </section>
             ))
           )}
         </>
+      )}
+
+      {tab === 'tijdsblokken' && (
+        <Tijdsblokken
+          doelgroepen={doelgroepen}
+          dagen={data.dagen}
+          gemeen={gemeen}
+          wijz={wijz}
+          prog={prog}
+          onNaarSessies={(tb, doelgroepId) => {
+            const dag = (data.dagen as Rij[]).find((d) => (d.dagdelen as Rij[]).some((dd) => dd.dagdeel_id === tb.dagdeel_id));
+            setPlek({ dag: dag?.dag_id, moment: String(tb.dagdeel_id), doelgroep: doelgroepId ?? undefined });
+            kiesTab('sessies');
+          }}
+        />
       )}
 
       {tab === 'lokalen' && (

@@ -108,7 +108,7 @@ export const HANDLEIDINGEN: Handleiding[] = [
         titel: 'Algemene gegevens',
         inhoud: (
           <>
-            <p><Naar pad="/dashboard/evenementen/:ev">Instellingen</Naar> heeft vijf tabbladen: <em>Sessies</em> (het werk dat terugkomt) en daarnaast <em>Algemeen</em>, <em>Doelgroepen</em>, <em>Dagen</em> en <em>Momenten</em>, die je meestal één keer instelt.</p>
+            <p><Naar pad="/dashboard/evenementen/:ev">Instellingen</Naar> heeft tabbladen in de volgorde waarin je een evenement opbouwt: <em>Algemeen</em>, <em>Doelgroepen</em>, <em>Dagen</em>, <em>Momenten</em>, <em>Tijdsblokken</em> en <em>Sessies</em>, en daarnaast <em>Lokalen</em> en <em>Soorten sessie</em>. <em>Sessies</em> is het werk dat terugkomt; de rest stel je meestal één keer in.</p>
             <p>Op het tabblad <em>Algemeen</em> staan de velden in groepen; wat je zelden aanraakt begint ingeklapt:</p>
             <ul>
               <li><strong>Inschrijven vanaf / tot</strong>: leeg = meteen open, tot het evenement.</li>
@@ -126,10 +126,16 @@ export const HANDLEIDINGEN: Handleiding[] = [
         titel: 'Doelgroepen (A- en B-stroom)',
         inhoud: (
           <>
-            <p>Op het tabblad <em>Doelgroepen</em> in <Naar pad="/dashboard/evenementen/:ev">Instellingen</Naar> maak je bv. <strong>A-stroom</strong> en <strong>B-stroom</strong>. De ouder kiest er één op het formulier.</p>
+            <p>Op het tabblad <em>Doelgroepen</em> in <Naar pad="/dashboard/evenementen/:ev">Instellingen</Naar> maak je bv. <strong>A-stroom</strong> en <strong>B-stroom</strong>, of <strong>Ouders</strong> en <strong>Kinderen</strong>.</p>
+            <p>Bovenaan kies je hoe het formulier de doelgroepen vraagt:</p>
             <ul>
-              <li>Een lesje met een doelgroep is enkel zichtbaar voor die doelgroep; zonder doelgroep ziet iedereen het.</li>
+              <li><strong>De deelnemer kiest één doelgroep</strong>: bv. "A-stroom" of "B-stroom".</li>
+              <li><strong>Alle doelgroepen na elkaar</strong>, als één inschrijving: bv. eerst het programma van de ouder, dan dat van het kind. Met <em>Eén moment voor alle doelgroepen</em> kiest de ouder het moment maar één keer.</li>
+            </ul>
+            <ul>
               <li>Zet <em>Kiest lesjes</em> uit als die doelgroep enkel een moment kiest (bv. de B-stroom).</li>
+              <li><em>Extra personen</em>: komen er nog mensen mee (een aantal, of met eigen gegevens)?</li>
+              <li>Welke momenten en tijdsblokken een doelgroep krijgt, stel je in op het tabblad <em>Tijdsblokken</em>.</li>
             </ul>
             <p>Geen doelgroepen = iedereen ziet dezelfde lesjes.</p>
           </>
@@ -141,12 +147,14 @@ export const HANDLEIDINGEN: Handleiding[] = [
         inhoud: (
           <>
             <p>Op het tabblad <em>Dagen</em> in <Naar pad="/dashboard/evenementen/:ev">Instellingen</Naar> staat elke dag op een regel: naam (bv. Zaterdag 24 januari), datum en uren. Met <em>Lesjes kiezen tot</em> sluit je de keuze van sessies af, terwijl inschrijven voor een moment nog kan.</p>
-            <p>Op het tabblad <em>Momenten</em> krijg je per dag twee tabellen:</p>
+            <p>Op het tabblad <em>Momenten</em> staan per dag de <strong>momenten</strong> (dagdelen): bv. Voormiddag 10:00–12:10, met een maximum aantal deelnemers (leeg = onbeperkt). Een moment geldt voor alle doelgroepen; de kolom <em>Voor</em> toont wie het krijgt.</p>
+            <p>Op het tabblad <em>Tijdsblokken</em> staat per doelgroep een subtabblad met haar programma:</p>
             <ol>
-              <li>De <strong>momenten</strong> (dagdelen): bv. Voormiddag 10:00–12:10, met een maximum aantal deelnemers (leeg = onbeperkt).</li>
-              <li>Onder elk moment de <strong>tijdsblokken</strong>: bv. Keuzelesje 1 om 10:10, Rondleiding om 10:50. Soort <em>Keuze</em> = de leerling kiest een sessie; <em>Programma</em> = voor iedereen.</li>
+              <li>Bovenaan: krijgt deze doelgroep <strong>alles</strong>, een <strong>eigen keuze</strong>, of <strong>hetzelfde als</strong> een andere doelgroep?</li>
+              <li>Bij een eigen keuze vink je per moment aan of de doelgroep het krijgt.</li>
+              <li>Per moment de <strong>tijdsblokken</strong>: bv. Keuzelesje 1 om 10:10, Rondleiding om 10:50. Soort <em>Keuze</em> = de leerling kiest een sessie; <em>Programma</em> = voor iedereen. Met <em>Ook voor</em> deel je een tijdsblok met een andere doelgroep; wat andere doelgroepen in hetzelfde moment hebben, neem je over met <em>+ ook voor …</em>.</li>
             </ol>
-            <p>Je vult de velden rechtstreeks in de tabel in en klikt bovenaan op <strong>Bewaren</strong>. Al de rest van een regel staat achter <em>Meer…</em>, samen met <em>Verwijderen</em>.</p>
+            <p>Een nieuw moment of tijdsblok komt onderaan; verplaatsen doe je met de keuzelijst <em>Volgorde</em> vooraan. Je vult de velden rechtstreeks in de tabel in en klikt bovenaan op <strong>Bewaren</strong>. Al de rest van een regel staat achter <em>Meer…</em>, samen met <em>Verwijderen</em>.</p>
             <Tip>Een moment met alle tijdsblokken en sessies kopieer je naar een andere dag met <em>Naar andere dag…</em>.</Tip>
           </>
         ),
@@ -156,13 +164,14 @@ export const HANDLEIDINGEN: Handleiding[] = [
         titel: 'Sessies (lesjes) invullen',
         inhoud: (
           <>
-            <p>Op het tabblad <em>Sessies</em> klik je een dag open. Per moment krijg je een tabel per tijdsblok, met de kolommen <strong>Naam, Lokaal, Leerkracht, Ingeschreven en Maximum</strong> naast elkaar. Die vul je rechtstreeks in de tabel in; bovenaan verschijnt dan <strong>Bewaren</strong>, zodat je eerst alle lokalen of maxima kan aanpassen en daarna in één keer opslaat.</p>
+            <p>Op het tabblad <em>Sessies</em> kies je met de tabbladen de dag, het moment en (als er doelgroepen zijn) de doelgroep. Je krijgt dan een tabel per tijdsblok van die doelgroep, met de kolommen <strong>Naam, Lokaal, Leerkracht, Ingeschreven en Maximum</strong> naast elkaar. Die vul je rechtstreeks in de tabel in; bovenaan verschijnt dan <strong>Bewaren</strong>, zodat je eerst alle lokalen of maxima kan aanpassen en daarna in één keer opslaat.</p>
             <p>Achter <em>Meer…</em> staat de volledige sessie: code, doelgroep, soort, e-mail leerkracht (die krijgt de klaslijst), wachtlijst, zichtbaarheid, beschrijving en kleur.</p>
             <ul>
               <li><strong>Code</strong>: dezelfde code in een ander tijdsblok = dezelfde sessie; een leerling kan ze dan maar één keer kiezen.</li>
               <li>Een sessie met inschrijvingen kan je niet verwijderen: zet ze op <em>gesloten</em> of <em>geannuleerd</em>.</li>
               <li>Met <em>Wachtlijst</em> kunnen ouders zich op een volzette sessie toch aanmelden.</li>
             </ul>
+            <p>Een nieuwe sessie komt onderaan; verplaatsen doe je met de keuzelijst <em>Volgorde</em>. Is een tijdsblok gedeeld met een andere doelgroep, dan staat er een kolom <em>Doelgroep</em>: zo kan je een sessie toch voor één doelgroep houden.</p>
             <Tip>Met <em>⧉ Kopiëren</em> op een regel kies je naar welk moment én welk tijdsblok die sessie moet. Staan er meerdere in een blok, dan kopieer je ze samen met <em>Alle sessies kopiëren…</em>. Inschrijvingen gaan nooit mee.</Tip>
           </>
         ),

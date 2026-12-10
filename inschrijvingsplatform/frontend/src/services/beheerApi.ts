@@ -452,8 +452,9 @@ export const instellingenApi = {
   lees: (evenementId: string) => call<any>(`/api/beheer/evenementen/${encodeURIComponent(evenementId)}/instellingen`),
   wijzig: (soort: InstellingSoort, id: string, waarden: Record<string, unknown>) =>
     call<{ ok: true }>(`/api/beheer/instellingen/${soort}/${encodeURIComponent(id)}`, { method: 'PATCH', body: { waarden } }),
-  maak: (soort: InstellingSoort, ouderId: string | null, waarden: Record<string, unknown>) =>
-    post<{ id: string }>(`/api/beheer/instellingen/${soort}`, { ouderId, waarden }),
+  /** Zonder volgorde in de waarden komt het nieuwe onderdeel onderaan. Met doelgroepId (enkel een tijdsblok): enkel voor die doelgroep. */
+  maak: (soort: InstellingSoort, ouderId: string | null, waarden: Record<string, unknown>, doelgroepId?: string) =>
+    post<{ id: string }>(`/api/beheer/instellingen/${soort}`, { ouderId, waarden, ...(doelgroepId ? { doelgroepId } : {}) }),
   verwijder: (soort: InstellingSoort, id: string) =>
     call<{ ok: true }>(`/api/beheer/instellingen/${soort}/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   /** De momenten en tijdsblokken van één doelgroep ineens zetten; alles wat er niet bij staat, valt weg. */

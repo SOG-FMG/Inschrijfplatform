@@ -324,7 +324,8 @@ export default defineModule({
         if (!isSoort(params.soort)) return nietGevonden();
         const body = await ctx.leesJson(64 * 1024);
         const ouderId = typeof body?.ouderId === 'string' && /^[A-Za-z0-9-]{1,64}$/.test(body.ouderId) ? body.ouderId : null;
-        return json(await maak(env, gebruiker, params.soort, ouderId, body?.waarden ?? {}, ip), 201);
+        const doelgroepId = typeof body?.doelgroepId === 'string' && /^[A-Za-z0-9-]{1,64}$/.test(body.doelgroepId) ? body.doelgroepId : null;
+        return json(await maak(env, gebruiker, params.soort, ouderId, body?.waarden ?? {}, ip, doelgroepId), 201);
       },
     },
     {

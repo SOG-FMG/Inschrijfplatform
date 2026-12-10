@@ -197,23 +197,29 @@
   border-bottom-color: var(--vlak);
 }
 .d-tabs--fiche button:focus-visible { outline: 2px solid var(--primair); outline-offset: -3px; }
-/* Subtabbladen (doelgroep binnen Momenten): zelfde fiche-look, iets kleiner. */
+/* Geneste tabbladen (doelgroep in Tijdsblokken; dag → moment → doelgroep in Sessies): zelfde fiche-look, iets kleiner.
+   Elk niveau zit in een vlak dat aan zijn tabblad vastzit. */
+.it-subtabs { margin-top: 0; }
 .it-subtabs button { font-size: 1em; padding: 4px 11px; }
-.md-dag { margin-top: 14px; }
+.it-subtabs button .d-klein { margin-left: 4px; }
+.it-nest { background: var(--vlak); border: 1px solid var(--d-rand); border-top: none; border-radius: 0 0 6px 6px; padding: 10px 12px; margin-bottom: 12px; }
+.it-nest .it-nest { margin-bottom: 0; }
 .d-info { width: 1.4em; height: 1.4em; padding: 0; border: 1px solid var(--d-zacht); border-radius: 50%; background: none; color: var(--d-zacht); font: italic bold .85em Georgia, serif; line-height: 1; cursor: pointer; }
 .d-info:hover, .d-info[aria-expanded='true'] { background: var(--d-zacht); color: #fff; }
 .d-info__tekst { margin: 6px 0 0 24px; max-width: 60em; }
-.md-moment { padding: 6px 0 6px 2px; border-top: 1px solid var(--d-rand); }
-.md-blokken { margin: 2px 0 0 26px; display: flex; flex-direction: column; gap: 2px; }
-/* Rooster met de programma's per moment: een kolom per doelgroep, vinkjes in het midden. */
-.pr-moment { margin-top: 16px; }
-.pr-moment h3 { margin: 0 0 6px; }
-.pr-rooster th[scope='row'] { text-align: left; font-weight: normal; }
-.pr-rooster thead th { white-space: nowrap; }
-.pr-cel { text-align: center; }
-/* Kolom Doelgroepen in de tabellen met tijdsblokken (BlokDoelgroepen.tsx). */
+/* Voor wie een moment of tijdsblok is. */
+.it-pil { display: inline-block; font-size: .8em; font-weight: 600; padding: 0 8px; border-radius: 10px; background: var(--primair-licht); color: var(--primair); margin: 0 4px 2px 0; white-space: nowrap; }
+.it-pil--alle { background: #e6f4ea; color: #1a7f37; }
+.it-pil--geen { background: var(--d-rand); color: var(--d-zacht); }
+/* Tabblad Tijdsblokken: per moment een vinkje (bij een eigen keuze), de tijdsblokken, en wat andere doelgroepen hebben. */
+.tb-moment { padding: 8px 0 4px; border-top: 1px solid var(--d-rand); }
+.tb-moment:first-of-type { border-top: none; }
+.tb-moment__kop { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; margin-bottom: 4px; }
+.tb-anders { margin: 2px 0 6px; display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; }
 .bd-groepen { display: flex; flex-wrap: wrap; gap: 0 12px; }
 .bd-groepen .d-keuze { padding: 0; white-space: nowrap; }
+.dg-wijze { display: flex; flex-direction: column; gap: 3px; }
+.dg-wijze .dg-wijze__in { margin-left: 26px; display: flex; flex-direction: column; gap: 3px; }
 
 /* Versie en commit: links uitgelijnd onder Afmelden in de zijbalk. */
 .dash__versie { margin: 0; font-size: .7em; opacity: .6; font-variant-numeric: tabular-nums; }
@@ -237,12 +243,10 @@
 .it-tabel .d-tabelvak { margin-bottom: 0; }
 .it-kol-acties { width: 13em; }
 
-/* Pijltjes om een rij te verschuiven (vult het veld 'volgorde'). */
-.it-kol-volgorde { width: 4.2em; }
+/* Keuzelijst 1..n om een rij te verplaatsen (vult het veld 'volgorde'). */
+.it-kol-volgorde { width: 6em; }
 .it-volgorde { white-space: nowrap; vertical-align: middle; }
-.it-volgorde .d-icoonknop { font-size: 1em; line-height: 1; padding: 2px 3px; }
-.it-volgorde .d-icoonknop:hover:not(:disabled) { color: var(--primair); }
-.it-volgorde .d-icoonknop:disabled { opacity: .25; cursor: default; }
+.it-volgorde select { font: inherit; padding: 1px 2px; min-width: 3.4em; }
 
 /* Cellen die je rechtstreeks aanpast: zichtbaar als veld zodra je erover gaat of erin staat. */
 .it-cel { vertical-align: middle; }
@@ -255,6 +259,8 @@
 .it-cel--getal input { text-align: right; font-variant-numeric: tabular-nums; }
 .it-cel--jaNee { text-align: center; }
 .it-cel--anders { background: #fffbe6; }
+/* Een sessie enkel voor een andere doelgroep (tabblad Sessies, subtabblad van een doelgroep). */
+.it-rij--anders > td { opacity: .5; }
 .it-cel--fout { background: var(--fout-licht); }
 
 /* Formulier achter "Meer…" en op het tabblad Algemeen. */
