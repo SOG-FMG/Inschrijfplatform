@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>Mockup 2 – Instellingen met enkel hoofdtabbladen</title>
+<style>
+  :root { --blauw:#1f3a68; --blauw2:#2b4d86; --lijn:#d9dee7; --grijs:#6b7280; --licht:#f4f6fa; --accent:#1f6feb; --ok:#1a7f37; --rood:#b4442f; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 system-ui, "Segoe UI", sans-serif; color:#1b1f24; background:var(--licht); display:flex; min-height:100vh; }
+  nav.zij { width:200px; background:var(--blauw); color:#fff; padding:14px 0; flex-shrink:0; }
+  nav.zij b { display:block; padding:0 16px 14px; font-size:15px; }
+  nav.zij a { display:block; padding:6px 16px; color:#cfd8ea; font-size:13px; }
+  nav.zij a.actief { background:var(--blauw2); color:#fff; }
+  main { flex:1; padding:18px 26px 80px; max-width:1200px; min-width:0; }
+  .banner { background:#fff8db; border:1px solid #f0d97a; border-radius:6px; padding:10px 14px; margin-bottom:14px; font-size:13px; }
+  h1 { margin:0 0 2px; font-size:22px; } h1 small { font-size:11px; background:#d6f5dd; color:var(--ok); padding:2px 8px; border-radius:10px; vertical-align:middle; margin-left:6px; }
+  .sub { color:var(--grijs); font-size:12px; margin-bottom:14px; }
+  .tabs { display:flex; gap:2px; border-bottom:1px solid var(--lijn); flex-wrap:wrap; }
+  .tabs button { border:1px solid transparent; border-bottom:none; background:none; padding:7px 13px; cursor:pointer; font:inherit; color:#333; border-radius:5px 5px 0 0; }
+  .tabs button.actief { background:#fff; border-color:var(--lijn); font-weight:600; margin-bottom:-1px; }
+  .tabs button .stap { display:inline-block; width:18px; height:18px; line-height:18px; text-align:center; border-radius:50%; background:#e3e8f1; font-size:11px; margin-right:5px; color:#333; }
+  .tabs.klein { border-bottom:1px solid var(--lijn); margin:0 0 0; } .tabs.klein button { font-size:13px; padding:5px 12px; }
+  .paneel { background:#fff; border:1px solid var(--lijn); border-top:none; padding:16px; }
+  .kaart { border:1px solid var(--lijn); border-radius:6px; margin:12px 0; background:#fff; }
+  .kaart > header { padding:9px 12px; border-bottom:1px solid var(--lijn); background:#fafbfc; font-weight:600; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .kaart > header .rechts { margin-left:auto; font-weight:400; color:var(--grijs); font-size:12px; }
+  .kaart.dag > header { background:#eef2f8; }
+  .binnen { padding:4px 12px 10px; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { padding:5px 8px; border-bottom:1px solid #eef0f4; text-align:left; font-size:13px; vertical-align:middle; }
+  th { font-size:11px; text-transform:uppercase; color:var(--grijs); letter-spacing:.03em; font-weight:600; }
+  td.c, th.c { text-align:center; }
+  .soort { font-size:11.5px; color:var(--grijs); }
+  .pil { display:inline-block; font-size:11px; padding:1px 8px; border-radius:10px; background:#e8effc; color:var(--accent); margin-left:3px; font-weight:500; }
+  .pil.g1 { background:#fde9e6; color:var(--rood); } .pil.alle { background:#e6f4ea; color:var(--ok); } .pil.geen { background:#f1f1f1; color:#888; }
+  .uitleg { color:var(--grijs); font-size:12.5px; margin:2px 0 12px; max-width:850px; }
+  select, input[type=text], input[type=number], input[type=date], input[type=time], input[type=datetime-local] { font:inherit; font-size:13px; padding:3px 5px; border:1px solid #c5ccd8; border-radius:4px; background:#fff; }
+  input[type=text] { width:100%; min-width:120px; } input[type=time] { width:92px; } input[type=number] { width:64px; }
+  select.vlg { width:56px; font-weight:600; }
+  .knop { background:var(--accent); color:#fff; border:none; border-radius:5px; padding:6px 14px; font:inherit; cursor:pointer; }
+  .knop.zacht { background:#fff; color:var(--accent); border:1px solid var(--accent); padding:4px 10px; font-size:13px; }
+  .link { background:none; border:none; color:var(--accent); cursor:pointer; font:inherit; font-size:13px; padding:4px 0; }
+  .link.rood { color:var(--rood); }
+  .nieuw { outline:2px dashed #f0b400; outline-offset:2px; border-radius:4px; }
+  .tag { font-size:10px; background:#f0b400; color:#000; padding:1px 6px; border-radius:8px; margin-left:6px; font-weight:600; vertical-align:middle; white-space:nowrap; }
+  .waarschuwing { background:#fdecea; color:var(--rood); border-radius:4px; padding:2px 8px; font-size:12px; }
+  fieldset { border:1px solid var(--lijn); border-radius:6px; margin:0 0 14px; padding:10px 14px; } legend { font-weight:600; font-size:13px; padding:0 4px; }
+  label.r { display:block; margin:4px 0; } label.r.in { margin-left:24px; }
+  .uit { opacity:.45; pointer-events:none; }
+  .rij-nieuw { animation: flits 1.6s ease-out; } @keyframes flits { from { background:#fff3c4; } to { background:transparent; } }
+  .vast td { color:var(--grijs); }
+  .blokkop { display:flex; gap:8px; align-items:center; padding:10px 0 4px; flex-wrap:wrap; }
+  .blokkop b { font-size:14px; }
+  .anders { font-size:12.5px; color:var(--grijs); padding:6px 0 2px; }
+  .anders button { margin-left:4px; }
+  .toon { display:flex; gap:22px; flex-wrap:wrap; }
+  .toon > div { flex:1; min-width:300px; }
+  .vgl { display:grid; grid-template-columns:1fr 1fr; gap:14px; font-size:13px; margin-bottom:16px; }
+  .vgl div { border:1px solid var(--lijn); border-radius:6px; padding:10px 12px; background:#fff; }
+  .vgl h3 { margin:0 0 6px; font-size:13px; } .vgl ol, .vgl ul { margin:0; padding-left:18px; }
+</style>
+</head>
+<body>
+<nav class="zij">
+  <b>Inschrijvingsplatform</b>
+  <a>Evenementen</a><a class="actief">Instellingen</a><a>Overzicht</a><a>Aanwezigheid</a><a>Rapporten</a><a>Etiketten</a>
+</nav>
+<main>
+  <div class="banner"><b>Mockup 2</b>: staat los van de echte code en bewaart niets. Alle knoppen werken met voorbeeldgegevens van Infomomenten 2027. Gele stippellijnen tonen wat nieuw of verplaatst is.</div>
+
+  <div class="vgl">
+    <div><h3>Nu</h3><ul>
+      <li>Momenten heeft 4 subbladen: Alle doelgroepen, Programma's, Ouders, Kinderen</li>
+      <li>Tijdsblokken zitten in Momenten, en hun doelgroepen staan op 3 plaatsen</li>
+      <li>Doelgroepen na elkaar en de opties daarbij staan in Algemeen</li></ul></div>
+    <div><h3>Voorstel: geen subbladen behalve per doelgroep, in de volgorde waarin je opbouwt</h3><ol>
+      <li><b>Doelgroepen</b>: wie, en hoe het formulier ze bevraagt</li>
+      <li><b>Dagen</b> → <b>Momenten</b> (voor alle doelgroepen) → <b>Tijdsblokken</b> (één subblad per doelgroep)</li>
+      <li><b>Sessies</b>: de volledige structuur, en hier maak je de sessies aan</li></ol></div>
+  </div>
+
+  <h1>Infomomenten 2027 <small>GEPUBLICEERD</small></h1>
+  <div class="sub">17 feb 2027 – 13 mrt 2027 · /infomomenten-2027</div>
+
+  <div class="tabs" id="hoofdtabs"></div>
+  <section class="paneel" id="paneel"></section>
+</main>
+
+<script>
+// =====================================================================================
+// Voorbeeldgegevens (zoals Infomomenten 2027 nu staat)
+// =====================================================================================
+const S = {
+  inst: { wijze: 'naElkaar', samen: true, dubbel: false, automatisch: false },
+  doelgroepen: [
+    { id: 'o', naam: 'Ouders',   vlg: 1, kiest: true, modus: 'eigen', volgt: '', momenten: ['m1', 'm2'], extra: 'aantal' },
+    { id: 'k', naam: 'Kinderen', vlg: 2, kiest: true, modus: 'eigen', volgt: '', momenten: ['m1'], extra: 'nee' },
+  ],
+  dagen: [
+    { id: 'd1', naam: 'Infoavond 17 februari', vlg: 1, datum: '2026-02-17', van: '17:00', tot: '20:00', kiezenTot: '2027-02-15T23:59', status: 'actief' },
+    { id: 'd2', naam: 'Infoavond 26 februari', vlg: 2, datum: '2027-02-26', van: '18:00', tot: '21:00', kiezenTot: '2027-02-24T23:59', status: 'actief' },
+  ],
+  momenten: [
+    { id: 'm1', dag: 'd1', naam: 'Avond', vlg: 1, van: '17:00', tot: '21:00', max: '', status: 'actief' },
+    { id: 'm2', dag: 'd2', naam: 'Avond', vlg: 1, van: '18:00', tot: '21:00', max: '', status: 'actief' },
+  ],
+  blokken: [
+    { id: 'b1', moment: 'm1', vlg: 1, naam: 'Onthaal',       soort: 'programma', van: '17:00', tot: '17:35', verplicht: false, zichtbaar: true, voor: ['o'] },
+    { id: 'b2', moment: 'm1', vlg: 2, naam: 'Infosessie 1',  soort: 'keuze',     van: '17:45', tot: '18:10', verplicht: true,  zichtbaar: true, voor: ['o'] },
+    { id: 'b3', moment: 'm1', vlg: 3, naam: 'Infosessie 2',  soort: 'keuze',     van: '18:15', tot: '18:40', verplicht: true,  zichtbaar: true, voor: ['o'] },
+    { id: 'b4', moment: 'm1', vlg: 4, naam: 'Onthaal',       soort: 'programma', van: '17:00', tot: '17:30', verplicht: false, zichtbaar: true, voor: ['k'] },
+    { id: 'b5', moment: 'm1', vlg: 5, naam: 'mini-lesjes 1', soort: 'keuze',     van: '17:40', tot: '18:00', verplicht: true,  zichtbaar: true, voor: ['k'] },
+    { id: 'b6', moment: 'm1', vlg: 6, naam: 'mini-lesjes 2', soort: 'keuze',     van: '18:05', tot: '18:25', verplicht: true,  zichtbaar: true, voor: ['k'] },
+    { id: 'b7', moment: 'm2', vlg: 1, naam: 'Onthaal',       soort: 'programma', van: '18:00', tot: '18:35', verplicht: false, zichtbaar: true, voor: ['o'] },
+    { id: 'b8', moment: 'm2', vlg: 2, naam: 'Bar',           soort: 'programma', van: '18:00', tot: '21:00', verplicht: false, zichtbaar: true, voor: ['o'] },
+    { id: 'b9', moment: 'm2', vlg: 3, naam: 'Infosessie 1',  soort: 'keuze',     van: '18:45', tot: '19:10', verplicht: true,  zichtbaar: true, voor: ['o'] },
+    { id: 'b10', moment: 'm2', vlg: 4, naam: 'Infosessie 2', soort: 'keuze',     van: '19:15', tot: '19:40', verplicht: true,  zichtbaar: true, voor: ['o'] },
+  ],
+  sessies: [],
+  lokalen: [],
+  soorten: [],
+};
+const RICHTINGEN = ['Moderne / Moderne extra sport', 'Typisch Latijn', 'Typisch kunst'];
+let sid = 0;
+for (const b of ['b2', 'b3', 'b9', 'b10']) RICHTINGEN.forEach((n, i) => S.sessies.push({ id: 's' + ++sid, blok: b, vlg: i + 1, naam: n, soort: '', lokaal: '', leerkracht: '', max: '', ingeschreven: 0, doelgroep: '' }));
+for (const b of ['b5', 'b6']) ['Economie', 'Aardrijskunde'].forEach((n, i) => S.sessies.push({ id: 's' + ++sid, blok: b, vlg: i + 1, naam: n, soort: '', lokaal: '', leerkracht: '', max: '', ingeschreven: 0, doelgroep: '' }));
+
+// =====================================================================================
+// Hulpjes
+// =====================================================================================
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const byId = (lijst, id) => S[lijst].find((x) => x.id === id);
+const groep = (id) => byId('doelgroepen', id);
+const ouderVan = { momenten: 'dag', blokken: 'moment', sessies: 'blok' };
+const broers = (lijst, item) => S[lijst].filter((x) => !ouderVan[lijst] || x[ouderVan[lijst]] === item[ouderVan[lijst]]).sort((a, b) => a.vlg - b.vlg);
+const geordend = (lijst, filter = () => true) => S[lijst].filter(filter).sort((a, b) => a.vlg - b.vlg);
+let nieuwId = 100, laatstNieuw = null;
+const maakId = (p) => p + ++nieuwId;
+
+/** Volgorde-dropdown: 1..n binnen de eigen groep (dag, moment of tijdsblok). Kiezen verplaatst het item en hernummert de rest. */
+// Bij Tijdsblokken telt de volgorde enkel de tijdsblokken van de getoonde doelgroep (1..n van die doelgroep).
+let zichtbaarFilter = null;
+const zichtbareBroers = (lijst, item) => broers(lijst, item).filter((x) => lijst !== 'blokken' || !zichtbaarFilter || zichtbaarFilter(x));
+function vlgSelect(lijst, item) {
+  const rij = zichtbareBroers(lijst, item), pos = rij.indexOf(item) + 1;
+  return `<select class="vlg" data-vlg="${lijst}|${item.id}" title="Volgorde">${rij.map((_, i) => `<option ${pos === i + 1 ? 'selected' : ''}>${i + 1}</option>`).join('')}</select>`;
+}
+function verplaats(lijst, id, naar) {
+  const item = byId(lijst, id);
+  const alle = broers(lijst, item), zicht = zichtbareBroers(lijst, item);
+  const plaatsen = zicht.map((x) => alle.indexOf(x));
+  const rij = zicht.filter((x) => x !== item);
+  rij.splice(naar - 1, 0, item);
+  plaatsen.forEach((p, i) => (alle[p] = rij[i]));
+  alle.forEach((x, i) => (x.vlg = i + 1));
+}
+const veld = (lijst, item, k, type = 'text', extra = '') =>
+  `<input type="${type}" data-set="${lijst}|${item.id}|${k}" value="${esc(item[k])}" ${extra}>`;
+const vink = (lijst, item, k) => `<input type="checkbox" data-set="${lijst}|${item.id}|${k}" ${item[k] ? 'checked' : ''}>`;
+
+// Wie krijgt dit tijdsblok effectief? (zelfde regel als doelgroepmomenten.ts)
+function bron(g) { if (g.modus === 'volgt') { const d = groep(g.volgt); return d && d.modus === 'eigen' ? d : null; } return g.modus === 'eigen' ? g : null; }
+const krijgtMoment = (g, m) => { const b = bron(g); return !b || b.momenten.includes(m.id); };
+const krijgtBlok = (g, b) => { const br = bron(g); return !br || (br.momenten.includes(b.moment) && b.voor.includes(br.id)); };
+const voorBlok = (b) => S.doelgroepen.filter((g) => krijgtBlok(g, b)).map((g) => g.id);
+const voorMoment = (m) => S.doelgroepen.filter((g) => krijgtMoment(g, m)).map((g) => g.id);
+const kleur = (id) => (geordend('doelgroepen').findIndex((g) => g.id === id) % 2 ? 'g1' : '');
+function pillen(ids) {
+  if (!S.doelgroepen.length) return '';
+  if (!ids.length) return '<span class="pil geen">niemand</span>';
+  if (ids.length === S.doelgroepen.length) return '<span class="pil alle">alle doelgroepen</span>';
+  return ids.map((i) => `<span class="pil ${kleur(i)}">${esc(groep(i).naam)}</span>`).join('');
+}
+const fmtDatum = (d) => new Date(d + 'T12:00').toLocaleDateString('nl-BE', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+const EV_VAN = '2027-02-17', EV_TOT = '2027-03-13';
+
+// =====================================================================================
+// Tabbladen
+// =====================================================================================
+const TABS = [
+  ['algemeen', 'Algemeen'], ['doelgroepen', 'Doelgroepen', 1], ['dagen', 'Dagen', 2], ['momenten', 'Momenten', 3],
+  ['tijdsblokken', 'Tijdsblokken', 4], ['sessies', 'Sessies', 5], ['lokalen', 'Lokalen'], ['soorten', 'Soorten sessie'],
+];
+let tab = 'tijdsblokken', subGroep = 'o';
+function tekenTabs() {
+  $('#hoofdtabs').innerHTML = TABS.map(([id, naam, stap]) =>
+    `<button data-tab="${id}" class="${tab === id ? 'actief' : ''} ${id === 'tijdsblokken' ? 'nieuw' : ''}">${stap ? `<span class="stap">${stap}</span>` : ''}${naam}</button>`).join('');
+}
+const TEKEN = {};
+function teken() { tekenTabs(); if (tab !== 'tijdsblokken') zichtbaarFilter = null;$('#paneel').innerHTML = TEKEN[tab](); laatstNieuw = null; }
+
+// ---------- Algemeen ----------
+TEKEN.algemeen = () => `
+  <p class="uitleg">Ongewijzigd, behalve dat de keuzes over doelgroepen naar het tabblad <b>Doelgroepen</b> verhuizen. Daar zie je ze samen met de doelgroepen waarover ze gaan.</p>
+  <div class="toon">
+    <div><fieldset><legend>Het evenement</legend>
+      <label class="r">Titel <input type="text" value="Infomomenten 2027"></label>
+      <label class="r">Adres <input type="text" value="infomomenten-2027"></label>
+      <label class="r">Eerste dag <input type="date" value="${EV_VAN}"> Laatste dag <input type="date" value="${EV_TOT}"></label></fieldset></div>
+    <div><fieldset><legend>Inschrijven</legend>
+      <label class="r">Deelnemers <select><option>Leerlingen (met ouder als contact)</option><option>Volwassenen</option></select></label>
+      <label class="r">Max. aantal momenten per inschrijving <input type="number" value="1"></label></fieldset>
+      <fieldset class="uit"><legend>Doelgroepen na elkaar … <span class="tag">VERHUISD → Doelgroepen</span></legend><span class="soort">Niet meer hier.</span></fieldset></div>
+  </div>`;
+
+// ---------- Doelgroepen ----------
+TEKEN.doelgroepen = () => {
+  const i = S.inst, n = S.doelgroepen.length, naElkaar = i.wijze === 'naElkaar';
+  return `
+  <p class="uitleg">Doelgroepen bepalen wie welk programma krijgt. Begin hier: de volgende tabbladen bouwen daarop verder.</p>
+  <fieldset class="nieuw"><legend>Hoe vraagt het formulier de doelgroepen? <span class="tag">VERHUISD uit Algemeen</span></legend>
+    <label class="r"><input type="radio" name="wijze" data-inst="wijze" value="keuze" ${!naElkaar ? 'checked' : ''}> <b>De deelnemer kiest één doelgroep</b> <span class="soort">(bv. "Ik ben leerling" of "Ik ben ouder")</span></label>
+    <label class="r"><input type="radio" name="wijze" data-inst="wijze" value="naElkaar" ${naElkaar ? 'checked' : ''} ${n < 2 ? 'disabled' : ''}> <b>Alle doelgroepen na elkaar bevragen</b>, als één inschrijving <span class="soort">(bv. eerst Ouders, dan Kinderen)</span> ${n < 2 ? '<span class="waarschuwing">kan pas vanaf twee doelgroepen</span>' : ''}</label>
+    <div class="${naElkaar ? '' : 'uit'}">
+      <label class="r in"><input type="checkbox" data-inst="samen" ${i.samen ? 'checked' : ''}> Eén moment voor alle doelgroepen <span class="soort">(de ouder kiest het moment één keer, daarna per doelgroep het programma)</span></label>
+      <label class="r in ${i.samen ? 'uit' : ''}"><input type="checkbox" data-inst="dubbel" ${i.dubbel ? 'checked' : ''}> Zelfde moment bij meerdere doelgroepen toelaten</label>
+      <label class="r in ${i.samen ? 'uit' : ''}"><input type="checkbox" data-inst="automatisch" ${i.automatisch ? 'checked' : ''}> Eén moment per doelgroep vanzelf kiezen als er maar één is</label>
+    </div>
+  </fieldset>
+  <table>
+    <thead><tr><th style="width:70px">Volgorde</th><th>Naam</th><th class="c">Kiest lesjes</th><th>Momenten en tijdsblokken</th><th class="nieuw">Extra personen</th><th></th></tr></thead>
+    <tbody>${geordend('doelgroepen').map((g) => `<tr class="${laatstNieuw === g.id ? 'rij-nieuw' : ''}">
+      <td>${vlgSelect('doelgroepen', g)}</td><td>${veld('doelgroepen', g, 'naam')}</td><td class="c">${vink('doelgroepen', g, 'kiest')}</td>
+      <td><button class="link" data-gaTijdsblokken="${g.id}">${g.modus === 'alle' ? 'Alles' : g.modus === 'volgt' ? 'Zelfde als ' + esc(groep(g.volgt)?.naam) : 'Eigen keuze'} →</button></td>
+      <td><select data-set="doelgroepen|${g.id}|extra">
+        <option value="nee" ${g.extra === 'nee' ? 'selected' : ''}>Nee</option>
+        <option value="aantal" ${g.extra === 'aantal' ? 'selected' : ''}>Een aantal opgeven</option>
+        <option value="personen" ${g.extra === 'personen' ? 'selected' : ''}>Extra personen inschrijven</option></select></td>
+      <td><button class="link rood" data-weg="doelgroepen|${g.id}">Verwijderen</button></td></tr>`).join('')}</tbody>
+  </table>
+  <button class="link" data-nieuw="doelgroep">+ Doelgroep toevoegen</button>`;
+};
+
+// ---------- Dagen ----------
+TEKEN.dagen = () => `
+  <p class="uitleg">De dagen van het evenement. Daarna stel je per dag de momenten in (tabblad Momenten).</p>
+  <table><thead><tr><th style="width:70px">Volgorde</th><th>Naam</th><th>Datum</th><th>Van</th><th>Tot</th><th>Lesjes kiezen tot</th><th>Status</th><th></th></tr></thead><tbody>
+  ${geordend('dagen').map((d) => {
+    const buiten = d.datum < EV_VAN || d.datum > EV_TOT;
+    return `<tr class="${laatstNieuw === d.id ? 'rij-nieuw' : ''}"><td>${vlgSelect('dagen', d)}</td><td>${veld('dagen', d, 'naam')}</td>
+    <td>${veld('dagen', d, 'datum', 'date')}${buiten ? `<div class="waarschuwing nieuw">Valt buiten het evenement (${fmtDatum(EV_VAN)} – ${fmtDatum(EV_TOT)})</div>` : ''}</td>
+    <td>${veld('dagen', d, 'van', 'time')}</td><td>${veld('dagen', d, 'tot', 'time')}</td><td>${veld('dagen', d, 'kiezenTot', 'datetime-local')}</td>
+    <td><select><option>Actief</option><option>Geannuleerd</option></select></td><td><button class="link rood" data-weg="dagen|${d.id}">Verwijderen</button></td></tr>`;
+  }).join('')}</tbody></table>
+  <button class="link" data-nieuw="dag">+ Dag toevoegen</button>`;
+
+// ---------- Momenten ----------
+TEKEN.momenten = () => `
+  <p class="uitleg">Per dag de momenten (bv. voormiddag, avond). Een moment geldt voor <b>alle doelgroepen</b>. Wie welk moment krijgt en wat er binnen een moment gebeurt, stel je in bij <b>Tijdsblokken</b>. De kolom <i>Voor</i> toont dat alleen.</p>
+  ${geordend('dagen').map((d) => `<div class="kaart dag"><header>${esc(d.naam)} <span class="rechts">${fmtDatum(d.datum)} · ${d.van}–${d.tot}</span></header><div class="binnen">
+    <table><thead><tr><th style="width:70px">Volgorde</th><th>Naam</th><th>Van</th><th>Tot</th><th>Maximum</th><th>Status</th><th class="nieuw">Voor</th><th></th></tr></thead><tbody>
+    ${geordend('momenten', (m) => m.dag === d.id).map((m) => `<tr class="${laatstNieuw === m.id ? 'rij-nieuw' : ''}"><td>${vlgSelect('momenten', m)}</td><td>${veld('momenten', m, 'naam')}</td>
+      <td>${veld('momenten', m, 'van', 'time')}</td><td>${veld('momenten', m, 'tot', 'time')}</td><td>${veld('momenten', m, 'max', 'number')}</td>
+      <td><select><option>Actief</option><option>Geannuleerd</option></select></td><td>${pillen(voorMoment(m))}</td>
+      <td><button class="link">Kopiëren</button> · <button class="link rood" data-weg="momenten|${m.id}">Verwijderen</button></td></tr>`).join('') || '<tr><td colspan="8" class="soort">Nog geen momenten op deze dag.</td></tr>'}
+    </tbody></table><button class="link" data-nieuw="moment|${d.id}">+ Moment toevoegen</button></div></div>`).join('')}`;
+
+// ---------- Tijdsblokken ----------
+function blokRij(b, g, bewerk) {
+  const anderen = geordend('doelgroepen').filter((x) => x.id !== g.id && x.modus === 'eigen');
+  return `<tr class="${laatstNieuw === b.id ? 'rij-nieuw' : ''}">
+    <td>${bewerk ? vlgSelect('blokken', b) : b.vlg}</td><td>${veld('blokken', b, 'naam')}</td>
+    <td><select data-set="blokken|${b.id}|soort"><option value="programma" ${b.soort === 'programma' ? 'selected' : ''}>Vast programma</option><option value="keuze" ${b.soort === 'keuze' ? 'selected' : ''}>Keuze (sessies)</option></select></td>
+    <td>${veld('blokken', b, 'van', 'time')}</td><td>${veld('blokken', b, 'tot', 'time')}</td>
+    <td class="c">${b.soort === 'keuze' ? vink('blokken', b, 'verplicht') : '<span class="soort">—</span>'}</td><td class="c">${vink('blokken', b, 'zichtbaar')}</td>
+    <td class="c">${b.soort === 'keuze' ? `<button class="link" data-gaSessies="${b.id}">${S.sessies.filter((s) => s.blok === b.id).length} →</button>` : '<span class="soort">—</span>'}</td>
+    ${bewerk && g.modus === 'eigen' ? `<td>${anderen.map((a) => `<label style="white-space:nowrap"><input type="checkbox" data-deel="${b.id}|${a.id}" ${b.voor.includes(a.id) ? 'checked' : ''}> ${esc(a.naam)}</label>`).join(' ') || '<span class="soort">—</span>'}</td>` : ''}
+    <td>${bewerk && g.modus === 'eigen' ? `<button class="link" data-uit="${b.id}|${g.id}" title="Haalt het tijdsblok weg bij ${esc(g.naam)}; het blijft bestaan voor andere doelgroepen">Weghalen</button>` : ''}${bewerk ? ` · <button class="link rood" data-weg="blokken|${b.id}">Verwijderen</button>` : ''}</td></tr>`;
+}
+TEKEN.tijdsblokken = () => {
+  const gs = geordend('doelgroepen');
+  if (!gs.length) return '<p class="uitleg">Geen doelgroepen: iedereen krijgt hetzelfde programma.</p>';
+  if (!groep(subGroep)) subGroep = gs[0].id;
+  const g = groep(subGroep);
+  zichtbaarFilter = (b) => krijgtBlok(g, b);
+  const anderen = gs.filter((x) => x.id !== g.id);
+  const br = bron(g);
+  const bewerk = g.modus !== 'volgt';
+  const deelKop = bewerk && g.modus === 'eigen' ? '<th>Ook voor</th>' : '';
+  const kop = `<thead><tr><th style="width:70px">Volgorde</th><th>Naam</th><th>Soort</th><th>Van</th><th>Tot</th><th class="c">Verplicht</th><th class="c">Zichtbaar</th><th class="c">Sessies</th>${deelKop}<th></th></tr></thead>`;
+
+  const kaarten = geordend('dagen').map((d) => {
+    const ms = geordend('momenten', (m) => m.dag === d.id);
+    if (!ms.length) return '';
+    return `<div class="kaart dag"><header>${esc(d.naam)} <span class="rechts">${fmtDatum(d.datum)}</span></header><div class="binnen">
+      ${ms.map((m) => {
+        const aan = krijgtMoment(g, m);
+        const eigen = geordend('blokken', (b) => b.moment === m.id && krijgtBlok(g, b));
+        const vreemd = g.modus === 'eigen' ? geordend('blokken', (b) => b.moment === m.id && !b.voor.includes(g.id)) : [];
+        return `<div class="blokkop">
+          ${g.modus === 'eigen' ? `<label><input type="checkbox" data-moment="${m.id}|${g.id}" ${aan ? 'checked' : ''}></label>` : ''}
+          <b>${esc(m.naam)}</b> <span class="soort">${m.van}–${m.tot}</span>
+          ${aan ? '' : `<span class="pil geen">${esc(g.naam)} krijgt dit moment niet</span>`}</div>
+          ${aan ? `<table>${kop}<tbody>${eigen.map((b) => blokRij(b, g, bewerk)).join('') || `<tr><td colspan="10" class="soort">Nog geen tijdsblokken voor ${esc(g.naam)} in dit moment.</td></tr>`}</tbody></table>
+            ${bewerk ? `<button class="link" data-nieuw="blok|${m.id}|${g.id}">+ Tijdsblok toevoegen</button>` : ''}
+            ${vreemd.length ? `<div class="anders">Ook in dit moment, voor andere doelgroepen: ${vreemd.map((b) => `${esc(b.naam)} <span class="soort">${b.van}</span>${pillen(b.voor)} <button class="link" data-deel-aan="${b.id}|${g.id}">+ ook voor ${esc(g.naam)}</button>`).join(' · ')}</div>` : ''}` : ''}`;
+      }).join('<hr style="border:none;border-top:1px solid #eef0f4;margin:8px 0">')}
+    </div></div>`;
+  }).join('');
+
+  return `
+  <p class="uitleg">Per doelgroep: welke momenten ze krijgt en welke tijdsblokken haar programma vormen. Een tijdsblok kan je delen met een andere doelgroep (kolom <i>Ook voor</i>). Een nieuw tijdsblok komt onderaan in het moment.</p>
+  <div class="tabs klein">${gs.map((x) => `<button data-sub="${x.id}" class="${x.id === g.id ? 'actief' : ''}">${esc(x.naam)} <span class="soort">(${x.modus === 'alle' ? 'alles' : x.modus === 'volgt' ? '= ' + esc(groep(x.volgt)?.naam) : 'eigen'})</span></button>`).join('')}</div>
+  <div class="paneel" style="border-top:none">
+    <fieldset class="nieuw"><legend>Welke momenten en tijdsblokken krijgt ${esc(g.naam)}?</legend>
+      <label class="r"><input type="radio" name="modus" data-modus="${g.id}" value="alle" ${g.modus === 'alle' ? 'checked' : ''}> Alles: alle momenten en alle tijdsblokken</label>
+      <label class="r"><input type="radio" name="modus" data-modus="${g.id}" value="eigen" ${g.modus === 'eigen' ? 'checked' : ''}> Een eigen keuze <span class="soort">(vink hieronder de momenten aan, en stel per moment de tijdsblokken in)</span></label>
+      <label class="r"><input type="radio" name="modus" data-modus="${g.id}" value="volgt" ${g.modus === 'volgt' ? 'checked' : ''} ${anderen.length ? '' : 'disabled'}> Zelfde als
+        <select data-volgt="${g.id}" ${g.modus === 'volgt' ? '' : 'disabled'}>${anderen.map((a) => `<option value="${a.id}" ${g.volgt === a.id ? 'selected' : ''}>${esc(a.naam)}</option>`).join('')}</select></label>
+      ${g.modus === 'volgt' ? `<p class="soort" style="margin:6px 0 0">${esc(g.naam)} krijgt hetzelfde programma als ${esc(groep(g.volgt)?.naam)}. Wijzig het daar.${br ? '' : ' (Die doelgroep volgt zelf een andere of heeft "alles": dan krijgt ' + esc(g.naam) + ' alles.)'}</p>` : ''}
+    </fieldset>
+    ${kaarten}
+  </div>`;
+};
+
+// ---------- Sessies ----------
+let sesDag = null, sesMoment = null, sesGroep = null;
+const dagVanBlok = (b) => byId('momenten', b.moment)?.dag;
+// Sessies die een doelgroep ziet: in een tijdsblok dat ze krijgt, en niet voorbehouden aan een andere doelgroep.
+const zietSessie = (s, gid) => { const b = byId('blokken', s.blok); return b && (!gid || voorBlok(b).includes(gid)) && (!s.doelgroep || !gid || s.doelgroep === gid); };
+const tel = (f, gid) => S.sessies.filter((s) => { const b = byId('blokken', s.blok); return b && f(b) && zietSessie(s, gid); }).length;
+const tabRij = (attr, items, actief, label) => `<div class="tabs klein nieuw">${items.map((x) => `<button data-${attr}="${x.id}" class="${x.id === actief ? 'actief' : ''}">${label(x)}</button>`).join('')}</div>`;
+TEKEN.sessies = () => {
+  const ds = geordend('dagen');
+  if (!ds.some((x) => x.id === sesDag)) sesDag = ds[0]?.id;
+  const d = byId('dagen', sesDag);
+  if (!d) return '<p class="uitleg">Nog geen dagen (tabblad Dagen).</p>';
+  const ms = geordend('momenten', (m) => m.dag === d.id);
+  if (!ms.some((m) => m.id === sesMoment)) sesMoment = ms[0]?.id;
+  const m = byId('momenten', sesMoment);
+  const gs = geordend('doelgroepen').filter((g) => m && krijgtMoment(g, m));
+  if (!gs.some((g) => g.id === sesGroep)) sesGroep = gs[0]?.id ?? null;
+  const g = sesGroep ? groep(sesGroep) : null;
+
+  const blokHtml = (b) => {
+    const voor = voorBlok(b), meer = voor.length > 1;
+    const gedeeld = g && meer ? `<span class="soort">· gedeeld met ${voor.filter((i) => i !== g.id).map((i) => esc(groep(i).naam)).join(', ')}</span>` : '';
+    const ss = geordend('sessies', (s) => s.blok === b.id);
+    if (b.soort === 'programma') return `<div class="blokkop" id="blok-${b.id}" style="opacity:.7"><span class="soort">${b.van}–${b.tot}</span> ${esc(b.naam)} <span class="soort">· vast programma, geen sessies</span> ${g ? gedeeld : pillen(voor)}</div>`;
+    return `<div id="blok-${b.id}" style="margin:4px 0 12px;padding-left:10px;border-left:3px solid #e3e8f1">
+      <div class="blokkop"><span class="soort">${b.van}–${b.tot}</span> <b>${esc(b.naam)}</b> <span class="soort">· keuze${b.verplicht ? ', verplicht' : ''}</span> ${g ? gedeeld : pillen(voor)}
+        <span style="margin-left:auto"><button class="knop zacht">Alle sessies kopiëren…</button></span></div>
+      <table><thead><tr><th style="width:70px">Volgorde</th><th>Naam</th><th>Soort</th><th>Lokaal</th><th>Leerkracht</th><th>Maximum</th><th class="c">Ingeschreven</th>${meer ? '<th>Doelgroep</th>' : ''}<th></th></tr></thead><tbody>
+      ${ss.map((s) => { const ander = g && s.doelgroep && s.doelgroep !== g.id;
+        return `<tr class="${laatstNieuw === s.id ? 'rij-nieuw' : ''} ${ander ? 'vast' : ''}" ${ander ? `title="Enkel voor ${esc(groep(s.doelgroep).naam)}"` : ''}><td>${vlgSelect('sessies', s)}</td><td>${veld('sessies', s, 'naam')}</td>
+        <td><select><option>— geen —</option>${S.soorten.map((x) => `<option>${esc(x)}</option>`).join('')}</select></td>
+        <td><select><option>— geen —</option></select></td><td><select><option>— geen —</option></select></td>
+        <td>${veld('sessies', s, 'max', 'number')}</td><td class="c">${s.ingeschreven}</td>
+        ${meer ? `<td><select data-set="sessies|${s.id}|doelgroep"><option value="">Iedereen van dit tijdsblok</option>${voor.map((i) => `<option value="${i}" ${s.doelgroep === i ? 'selected' : ''}>Enkel ${esc(groep(i).naam)}</option>`).join('')}</select></td>` : ''}
+        <td><button class="link">Kopiëren</button> · <button class="link rood" data-weg="sessies|${s.id}">Verwijderen</button></td></tr>`; }).join('') || '<tr><td colspan="9" class="soort">Nog geen sessies.</td></tr>'}
+      </tbody></table>
+      <button class="link" data-nieuw="sessie|${b.id}">+ Sessie toevoegen</button></div>`;
+  };
+  const blokken = m ? geordend('blokken', (b) => b.moment === m.id && (!g || voorBlok(b).includes(g.id))) : [];
+
+  return `
+  <p class="uitleg">Drie rijen tabbladen, van groot naar klein: <b>dag</b> → <b>moment</b> → <b>doelgroep</b>. Daaronder staan de tijdsblokken van die doelgroep in dat moment, en daarin maak je de sessies aan. Een nieuwe sessie komt <b>onderaan</b> en krijgt het volgende volgnummer; verplaatsen doe je met de volgorde-dropdown. Een tijdsblok dat gedeeld is met een andere doelgroep, staat onder beide doelgroepen; alleen daar verschijnt het veld <i>Doelgroep</i> bij een sessie.</p>
+  ${tabRij('sesdag', ds, d.id, (x) => `${esc(x.naam)} <span class="soort">${fmtDatum(x.datum)} · ${tel((b) => dagVanBlok(b) === x.id)} sessies</span>`)}
+  <div class="paneel" style="border-top:none">
+    ${ms.length ? tabRij('sesmoment', ms, sesMoment, (x) => `${esc(x.naam)} <span class="soort">${x.van}–${x.tot} · ${tel((b) => b.moment === x.id)} sessies</span>`) : '<p class="soort">Nog geen momenten op deze dag (tabblad Momenten).</p>'}
+    ${m ? `<div class="paneel" style="border-top:none">
+      ${S.doelgroepen.length ? (gs.length ? tabRij('sesgroep', gs, sesGroep, (x) => `${esc(x.naam)} <span class="soort">${tel((b) => b.moment === m.id, x.id)} sessies</span>`) : '<p class="soort">Geen enkele doelgroep krijgt dit moment (tabblad Tijdsblokken).</p>') : ''}
+      ${g || !S.doelgroepen.length ? `<div class="paneel" style="border-top:none">${blokken.map(blokHtml).join('') || `<p class="soort">Nog geen tijdsblokken${g ? ' voor ' + esc(g.naam) : ''} in dit moment (tabblad Tijdsblokken).</p>`}</div>` : ''}
+    </div>` : ''}
+  </div>`;
+};
+
+// ---------- Lokalen / Soorten ----------
+TEKEN.lokalen = () => `<p class="uitleg">Ongewijzigd. Lokalen gelden voor de hele school; je kiest ze per sessie op het tabblad Sessies.</p>
+  <table><thead><tr><th>Naam</th><th>Site</th><th>Blok</th><th>Verdieping</th><th>Plaatsen</th></tr></thead><tbody><tr><td colspan="5" class="soort">Nog geen lokalen.</td></tr></tbody></table><button class="link">+ Lokaal toevoegen</button>`;
+TEKEN.soorten = () => `<p class="uitleg">Ongewijzigd. Een label bij een sessie (bv. Proeflesje); het bepaalt niet wie wat ziet.</p>
+  <table><thead><tr><th>Naam</th><th>Beschrijving</th><th>Gebruikt</th></tr></thead><tbody><tr><td colspan="3" class="soort">Nog geen soorten.</td></tr></tbody></table><button class="link">+ Soort sessie toevoegen</button>`;
+
+// =====================================================================================
+// Acties
+// =====================================================================================
+function nieuw(wat, a, b) {
+  const volgende = (lijst, f) => S[lijst].filter(f).length + 1;
+  let id;
+  if (wat === 'doelgroep') { id = maakId('g'); S.doelgroepen.push({ id, naam: 'Nieuwe doelgroep', vlg: volgende('doelgroepen', () => true), kiest: true, modus: 'alle', volgt: '', momenten: [], extra: 'nee' }); }
+  if (wat === 'dag') { id = maakId('d'); S.dagen.push({ id, naam: 'Nieuwe dag', vlg: volgende('dagen', () => true), datum: EV_TOT, van: '09:00', tot: '12:00', kiezenTot: '', status: 'actief' }); }
+  if (wat === 'moment') { id = maakId('m'); S.momenten.push({ id, dag: a, naam: 'Nieuw moment', vlg: volgende('momenten', (x) => x.dag === a), van: '', tot: '', max: '', status: 'actief' }); S.doelgroepen.forEach((g) => g.modus === 'eigen' && g.momenten.push(id)); }
+  if (wat === 'blok') {
+    id = maakId('b');
+    const vorige = geordend('blokken', (x) => x.moment === a && x.voor.includes(b)).pop();
+    S.blokken.push({ id, moment: a, naam: 'Nieuw tijdsblok', vlg: volgende('blokken', (x) => x.moment === a), soort: 'keuze', van: vorige?.tot ?? '', tot: '', verplicht: true, zichtbaar: true, voor: [b] });
+  }
+  if (wat === 'sessie') { id = maakId('s'); S.sessies.push({ id, blok: a, naam: '', vlg: volgende('sessies', (x) => x.blok === a), soort: '', lokaal: '', leerkracht: '', max: '', ingeschreven: 0, doelgroep: '' }); }
+  laatstNieuw = id;
+  const y = scrollY; teken(); scrollTo(0, y);
+  document.querySelector(`[data-set$="|${id}|naam"]`)?.focus();
+}
+function weg(lijst, id) {
+  const item = byId(lijst, id);
+  S[lijst] = S[lijst].filter((x) => x !== item);
+  if (item.vlg) broers(lijst, item).forEach((x, i) => (x.vlg = i + 1));
+}
+
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('button'); if (!t) return;
+  const d = t.dataset;
+  if (d.tab) { tab = d.tab; teken(); return; }
+  if (d.sub) { subGroep = d.sub; teken(); return; }
+  if (d.nieuw) { const [w, a, b] = d.nieuw.split('|'); nieuw(w, a, b); return; }
+  if (d.weg) { const [l, id] = d.weg.split('|'); weg(l, id); keep(); return; }
+  if (d.uit) { const [bid, gid] = d.uit.split('|'); const b = byId('blokken', bid); b.voor = b.voor.filter((x) => x !== gid); keep(); return; }
+  if (d.delAan !== undefined || t.hasAttribute('data-deel-aan')) { const [bid, gid] = t.getAttribute('data-deel-aan').split('|'); byId('blokken', bid).voor.push(gid); keep(); return; }
+  if (t.hasAttribute('data-gaTijdsblokken')) { subGroep = t.getAttribute('data-gaTijdsblokken'); tab = 'tijdsblokken'; teken(); scrollTo(0, 0); return; }
+  if (d.sesdag) { sesDag = d.sesdag; sesMoment = null; teken(); return; }
+  if (d.sesmoment) { sesMoment = d.sesmoment; teken(); return; }
+  if (d.sesgroep) { sesGroep = d.sesgroep; teken(); return; }
+  if (t.hasAttribute('data-gaSessies')) { const id = t.getAttribute('data-gaSessies'); const b = byId('blokken', id); sesMoment = b.moment; sesDag = dagVanBlok(b); sesGroep = subGroep; tab = 'sessies'; teken(); document.getElementById('blok-' + id)?.scrollIntoView({ block: 'start' }); return; }
+});
+function keep() { const y = scrollY; teken(); scrollTo(0, y); }
+document.addEventListener('change', (e) => {
+  const t = e.target, d = t.dataset;
+  if (d.vlg) { const [l, id] = d.vlg.split('|'); verplaats(l, id, +t.value); laatstNieuw = id; keep(); return; }
+  if (d.set) { const [l, id, k] = d.set.split('|'); byId(l, id)[k] = t.type === 'checkbox' ? t.checked : t.value; if (['soort', 'datum', 'extra'].includes(k)) keep(); return; }
+  if (d.inst) { S.inst[d.inst] = t.type === 'checkbox' ? t.checked : t.value; keep(); return; }
+  if (d.modus) { const g = groep(d.modus); g.modus = t.value; if (g.modus === 'volgt' && !g.volgt) g.volgt = S.doelgroepen.find((x) => x.id !== g.id).id; if (g.modus === 'eigen' && !g.momenten.length) g.momenten = S.momenten.map((m) => m.id); keep(); return; }
+  if (d.volgt) { groep(d.volgt).volgt = t.value; keep(); return; }
+  if (d.moment) { const [mid, gid] = d.moment.split('|'); const g = groep(gid); g.momenten = t.checked ? [...g.momenten, mid] : g.momenten.filter((x) => x !== mid); keep(); return; }
+  if (d.deel) { const [bid, gid] = d.deel.split('|'); const b = byId('blokken', bid); b.voor = t.checked ? [...b.voor, gid] : b.voor.filter((x) => x !== gid); keep(); return; }
+});
+teken();
+</script>
+</body>
+</html>

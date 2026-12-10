@@ -11,6 +11,8 @@
 # Een push naar main deployt fmg ook automatisch (Workers Builds), maar voert GEEN migraties uit.
 # Bevat een versie een migratie? Gebruik dan dit script, of voer de migratie uit voor je pusht.
 #
+# Een deploy komt ook in een logboek: %USERPROFILE%\Backups\Inschrijvingsplatform\<naam>\logs (zie logboek.ps1).
+#
 # Bij deploy/geheimen wordt gecontroleerd of je met het juiste Cloudflare-account aangemeld bent
 # (HOOFDADMIN_EMAIL van de installatie vs. npx wrangler whoami). Klopt dat niet: eerst
 # npx wrangler login met het juiste account, anders vraagt het script een bevestiging.
@@ -49,7 +51,9 @@ function Voer-Uit($map, $commando) {
     Write-Host "-> $commando" -ForegroundColor DarkGray
     Push-Location -LiteralPath $map
     try {
-        & cmd.exe /c $commando
+        # wrangler rechtstreeks naar het venster, zodat het kan vragen ("Ok to proceed?"); zijn uitvoer komt uit zijn
+        # eigen log in het logboek. De rest via PowerShell, zodat het logboek ze meteen ziet (logboek.ps1).
+        if ($commando -match '^npx wrangler ') { & cmd.exe /c $commando } else { Voer-Met-Log $commando }
         if ($LASTEXITCODE -ne 0) { Stop-Hier "Mislukt: $commando (foutcode $LASTEXITCODE)" }
     }
     finally { Pop-Location }
@@ -120,6 +124,11 @@ function Deploy($naam) {
     }
     Toon-Ok "$naam is bijgewerkt."
 }
+
+# Een deploy komt in een logboek (logboek.ps1). Vanuit publiceer.ps1 loopt dat logboek al: dan geen tweede.
+. (Join-Path $PSScriptRoot 'logboek.ps1')
+$DeployLog = if ($Opdracht -eq 'deploy' -and $Naam) { Start-Logboek $Naam 'deploy' } else { $null }
+try {
 
 switch ($Opdracht) {
     'lijst' {
@@ -192,4 +201,9 @@ switch ($Opdracht) {
     }
 
     default { Stop-Hier "Onbekende opdracht '$Opdracht'. Kies: lijst, nieuw, geheimen, deploy." }
+}
+
+}
+finally {
+    Stop-Logboek $DeployLog
 }

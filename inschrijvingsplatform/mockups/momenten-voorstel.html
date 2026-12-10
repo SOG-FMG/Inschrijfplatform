@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>Mockup – Momenten herindeling</title>
+<style>
+  :root { --blauw:#1f3a68; --blauw2:#2b4d86; --lijn:#d9dee7; --grijs:#6b7280; --licht:#f4f6fa; --accent:#1f6feb; --ok:#1a7f37; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 system-ui, "Segoe UI", sans-serif; color:#1b1f24; background:var(--licht); display:flex; min-height:100vh; }
+  nav.zij { width:210px; background:var(--blauw); color:#fff; padding:14px 0; flex-shrink:0; }
+  nav.zij b { display:block; padding:0 16px 14px; font-size:15px; }
+  nav.zij a { display:block; padding:6px 16px; color:#cfd8ea; text-decoration:none; font-size:13px; }
+  nav.zij a.actief { background:var(--blauw2); color:#fff; }
+  main { flex:1; padding:18px 26px 60px; max-width:1150px; }
+  .banner { background:#fff8db; border:1px solid #f0d97a; border-radius:6px; padding:10px 14px; margin-bottom:14px; font-size:13px; }
+  h1 { margin:0 0 2px; font-size:22px; } h1 small { font-size:11px; background:#d6f5dd; color:var(--ok); padding:2px 8px; border-radius:10px; vertical-align:middle; margin-left:6px; }
+  .sub { color:var(--grijs); font-size:12px; margin-bottom:14px; }
+  .tabs { display:flex; gap:2px; border-bottom:1px solid var(--lijn); margin-bottom:0; }
+  .tabs button { border:1px solid transparent; border-bottom:none; background:none; padding:7px 13px; cursor:pointer; font:inherit; color:#333; border-radius:5px 5px 0 0; }
+  .tabs button.actief { background:#fff; border-color:var(--lijn); font-weight:600; margin-bottom:-1px; }
+  .tabs.klein { margin-top:12px; } .tabs.klein button { font-size:13px; padding:5px 11px; }
+  .paneel { background:#fff; border:1px solid var(--lijn); border-top:none; padding:16px; }
+  .kaart { border:1px solid var(--lijn); border-radius:6px; margin:12px 0; background:#fff; }
+  .kaart > header { padding:9px 12px; border-bottom:1px solid var(--lijn); background:#fafbfc; font-weight:600; display:flex; justify-content:space-between; align-items:center; }
+  .kaart > header span { font-weight:400; color:var(--grijs); font-size:12px; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { padding:6px 10px; border-bottom:1px solid #eef0f4; text-align:left; font-size:13px; }
+  th { font-size:11px; text-transform:uppercase; color:var(--grijs); letter-spacing:.03em; font-weight:600; }
+  td.c, th.c { text-align:center; }
+  .soort { font-size:11px; color:var(--grijs); }
+  .pil { display:inline-block; font-size:11px; padding:1px 8px; border-radius:10px; background:#e8effc; color:var(--accent); margin-left:4px; }
+  .pil.k { background:#fde9e6; color:#b4442f; }
+  .pil.leeg { background:#f1f1f1; color:#888; }
+  .uitleg { color:var(--grijs); font-size:12.5px; margin:4px 0 10px; }
+  .modus { display:flex; gap:14px; flex-wrap:wrap; margin-top:10px; }
+  .modus .blok { border:1px solid var(--lijn); border-radius:6px; padding:10px 12px; min-width:250px; flex:1; }
+  .modus .blok h4 { margin:0 0 6px; font-size:13px; }
+  select, input[type=text], input[type=number] { font:inherit; padding:3px 6px; border:1px solid #c5ccd8; border-radius:4px; }
+  .knop { background:var(--accent); color:#fff; border:none; border-radius:5px; padding:6px 14px; font:inherit; cursor:pointer; }
+  .knop.zacht { background:#fff; color:var(--accent); border:1px solid var(--accent); }
+  .uit { opacity:.45; }
+  .nieuw { outline:2px dashed #f0b400; outline-offset:2px; border-radius:4px; }
+  .label-nieuw { font-size:10px; background:#f0b400; color:#000; padding:1px 6px; border-radius:8px; margin-left:6px; font-weight:600; vertical-align:middle; }
+  dialog { border:1px solid var(--lijn); border-radius:8px; padding:0; width:520px; }
+  dialog header { padding:12px 16px; border-bottom:1px solid var(--lijn); font-weight:600; }
+  dialog .inhoud { padding:14px 16px; } dialog footer { padding:10px 16px; border-top:1px solid var(--lijn); text-align:right; }
+  fieldset { border:1px solid var(--lijn); border-radius:6px; margin:10px 0; } legend { font-weight:600; font-size:13px; padding:0 4px; }
+  label.r { display:block; margin:3px 0; }
+  .vgl { display:grid; grid-template-columns:1fr 1fr; gap:14px; font-size:13px; }
+  .vgl div { border:1px solid var(--lijn); border-radius:6px; padding:10px 12px; background:#fff; }
+  .vgl h3 { margin:0 0 6px; font-size:13px; }
+  .vgl ul { margin:0; padding-left:18px; }
+</style>
+</head>
+<body>
+<nav class="zij">
+  <b>Inschrijvingsplatform</b>
+  <a>Evenementen</a><a class="actief">Instellingen</a><a>Overzicht</a><a>Aanwezigheid</a><a>Rapporten</a>
+</nav>
+<main>
+  <div class="banner"><b>Mockup:</b> dit is een voorstel en het werkt los van de echte code. Wijzigingen worden niet bewaard. Gele stippellijnen tonen wat nieuw of verplaatst is.</div>
+
+  <div class="vgl" style="margin-bottom:16px">
+    <div><h3>Nu: Momenten heeft 2 + N subbladen</h3><ul>
+      <li><i>Alle doelgroepen</i>: momenten en tijdsblokken bouwen</li>
+      <li><i>Programma's</i>: rooster tijdsblok × doelgroep</li>
+      <li><i>Ouders</i>, <i>Kinderen</i>, …: dezelfde vinkjes nog eens, plus de modus en Extra personen</li></ul></div>
+    <div><h3>Voorstel: Momenten heeft altijd 2 subbladen</h3><ul>
+      <li><i>Tijdsblokken</i>: momenten en tijdsblokken bouwen (dit was "Alle doelgroepen")</li>
+      <li><i>Programma per doelgroep</i>: één rooster, met de modus per doelgroep in de kolomkop</li>
+      <li>Extra personen staat bij de doelgroep zelf (tab Doelgroepen → Meer…)</li></ul></div>
+  </div>
+
+  <h1>Infomomenten 2027 <small>GEPUBLICEERD</small></h1>
+  <div class="sub">17 feb 2027 – 13 mrt 2027 · /infomomenten-2027</div>
+
+  <div class="tabs" id="hoofdtabs">
+    <button data-t="algemeen">Algemeen</button>
+    <button data-t="doelgroepen">Doelgroepen</button>
+    <button data-t="dagen">Dagen</button>
+    <button data-t="momenten" class="actief">Momenten</button>
+    <button data-t="lokalen">Lokalen</button>
+    <button data-t="soorten">Soorten sessie</button>
+    <button data-t="sessies">Sessies</button>
+  </div>
+
+  <!-- ===================== MOMENTEN ===================== -->
+  <section class="paneel" id="p-momenten">
+    <div class="tabs klein" id="subtabs">
+      <button data-s="tijdsblokken" class="actief">Tijdsblokken</button>
+      <button data-s="programma">Programma per doelgroep <span class="label-nieuw">NIEUW</span></button>
+    </div>
+
+    <div id="s-tijdsblokken" class="paneel">
+      <p class="uitleg">Hier bouw je de momenten en de tijdsblokken. Voor wie een tijdsblok is, stel je in bij <a href="#" data-ga="programma">Programma per doelgroep</a>. De kolom <b>Voor</b> toont dat alleen.</p>
+      <div id="bouw"></div>
+    </div>
+
+    <div id="s-programma" class="paneel" hidden>
+      <p class="uitleg">Per doelgroep een kolom. Kies bovenaan in de kolom welke momenten die doelgroep krijgt. Bij <b>Eigen keuze</b> vink je de tijdsblokken aan die haar programma vormen. Alles op één plaats: dit vervangt de subbladen "Programma's", "Ouders" en "Kinderen".</p>
+      <div id="rooster"></div>
+      <p style="margin-top:14px"><button class="knop" id="bewaar">Bewaren</button> <span id="bewaard" class="soort"></span></p>
+    </div>
+  </section>
+
+  <!-- ===================== DOELGROEPEN ===================== -->
+  <section class="paneel" id="p-doelgroepen" hidden>
+    <p class="uitleg">Doelgroepen bepalen welke sessies iemand ziet.</p>
+    <table>
+      <thead><tr><th>Naam</th><th>Beschrijving</th><th class="c">Kiest lesjes</th><th>Extra personen</th><th>Acties</th></tr></thead>
+      <tbody id="dg-rijen"></tbody>
+    </table>
+  </section>
+
+  <!-- ===================== SESSIES ===================== -->
+  <section class="paneel" id="p-sessies" hidden>
+    <p class="uitleg">Kort zicht op het gevolg voor tabblad Sessies (puntje 3): elk tijdsblok toont voor wie het is. Het veld <i>Doelgroep</i> bij een sessie verschijnt alleen als het tijdsblok voor meer dan één doelgroep is.</p>
+    <div id="sessies"></div>
+  </section>
+
+  <section class="paneel" id="p-leeg" hidden><p class="uitleg">Dit tabblad verandert niet in het voorstel.</p></section>
+
+  <dialog id="dlg">
+    <header id="dlg-titel"></header>
+    <div class="inhoud">
+      <label>Naam <input type="text" id="dlg-naam"></label>
+      <fieldset class="nieuw"><legend>Extra personen <span class="label-nieuw">VERPLAATST uit Momenten</span></legend>
+        <label class="r"><input type="radio" name="ep" value="nee"> Nee</label>
+        <label class="r"><input type="radio" name="ep" value="aantal"> Een aantal opgeven (zonder namen, nemen wel een plaats in)</label>
+        <label class="r"><input type="radio" name="ep" value="personen"> Extra personen inschrijven (eigen gegevens, moment en bevestiging)</label>
+        <div id="ep-max" style="margin-top:6px">Maximum extra personen <input type="number" min="0" style="width:5em" value="3"></div>
+      </fieldset>
+    </div>
+    <footer><button class="knop zacht" onclick="dlg.close()">Annuleren</button> <button class="knop" id="dlg-ok">OK</button></footer>
+  </dialog>
+</main>
+
+<script>
+// ---- Gegevens zoals ze nu in het evenement staan ----
+const doelgroepen = [
+  { id:'o', naam:'Ouders',   beschrijving:'', kiest:true, modus:'eigen', volgt:'', extra:'aantal' },
+  { id:'k', naam:'Kinderen', beschrijving:'', kiest:true, modus:'eigen', volgt:'', extra:'nee' },
+];
+const momenten = [
+  { naam:'Infoavond 17 februari · Avond', uur:'17:00–21:00', blokken:[
+    { id:'a1', naam:'Onthaal',       uur:'17:00–17:35', soort:'vast',  voor:['o'], sessies:[] },
+    { id:'a2', naam:'Infosessie 1',  uur:'17:45–18:10', soort:'keuze', voor:['o'], sessies:['Moderne / Moderne extra sport','Typisch Latijn','Typisch kunst'] },
+    { id:'a3', naam:'Infosessie 2',  uur:'18:15–18:40', soort:'keuze', voor:['o'], sessies:['Moderne / Moderne extra sport','Typisch Latijn','Typisch kunst'] },
+    { id:'a4', naam:'Onthaal',       uur:'17:00–17:30', soort:'vast',  voor:['k'], sessies:[] },
+    { id:'a5', naam:'mini-lesjes 1', uur:'17:40–18:00', soort:'keuze', voor:['k'], sessies:['Economie','Aardrijskunde'] },
+    { id:'a6', naam:'mini-lesjes 2', uur:'18:05–18:25', soort:'keuze', voor:['k'], sessies:['Economie','Aardrijskunde'] },
+  ]},
+  { naam:'Infoavond 26 februari · Avond', uur:'18:00–21:00', blokken:[
+    { id:'b1', naam:'Onthaal',      uur:'18:00–18:35', soort:'vast',  voor:['o'], sessies:[] },
+    { id:'b2', naam:'Bar',          uur:'18:00–21:00', soort:'vast',  voor:['o'], sessies:[] },
+    { id:'b3', naam:'Infosessie 1', uur:'18:45–19:10', soort:'keuze', voor:['o'], sessies:['Moderne / Moderne extra sport','Typisch Latijn','Typisch kunst'] },
+    { id:'b4', naam:'Infosessie 2', uur:'19:15–19:40', soort:'keuze', voor:['o'], sessies:['Moderne / Moderne extra sport','Typisch Latijn','Typisch kunst'] },
+  ]},
+];
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const groep = (id) => doelgroepen.find((g) => g.id === id);
+
+// Welke doelgroepen krijgen dit tijdsblok effectief? (zelfde regel als doelgroepmomenten.ts)
+function effectief(blok) {
+  return doelgroepen.filter((g) => {
+    if (g.modus === 'alle') return true;
+    const bron = g.modus === 'volgt' ? groep(g.volgt) : g;
+    if (!bron || bron.modus !== 'eigen') return true;
+    return blok.voor.includes(bron.id);
+  }).map((g) => g.id);
+}
+const pillen = (ids) => ids.length === 0 ? '<span class="pil leeg">niemand</span>'
+  : ids.length === doelgroepen.length ? '<span class="pil">iedereen</span>'
+  : ids.map((i) => `<span class="pil ${i === 'k' ? 'k' : ''}">${esc(groep(i).naam)}</span>`).join('');
+
+// ---- Subblad Tijdsblokken ----
+function tekenBouw() {
+  $('#bouw').innerHTML = momenten.map((m) => `
+    <div class="kaart"><header>${esc(m.naam)} <span>${m.uur}</span></header>
+    <table><thead><tr><th>Naam</th><th>Soort</th><th>Van – tot</th><th class="nieuw">Voor <span class="label-nieuw">NIEUW</span></th><th>Acties</th></tr></thead><tbody>
+    ${m.blokken.map((b) => `<tr><td><input type="text" value="${esc(b.naam)}"></td>
+      <td><select><option ${b.soort === 'vast' ? 'selected' : ''}>Programma (voor iedereen)</option><option ${b.soort === 'keuze' ? 'selected' : ''}>Keuze</option></select></td>
+      <td>${b.uur}</td><td>${pillen(effectief(b))}</td><td><a href="#">Meer…</a></td></tr>`).join('')}
+    </tbody></table>
+    <div style="padding:8px 12px"><a href="#">+ Tijdsblok toevoegen</a> <span class="soort">(het nieuwe tijdsblok neemt de doelgroepen van het vorige over)</span></div></div>`).join('');
+}
+
+// ---- Subblad Programma per doelgroep ----
+function kolomKop(g) {
+  const anderen = doelgroepen.filter((x) => x.id !== g.id);
+  return `<th class="c" style="min-width:210px;vertical-align:top">
+    <div style="font-size:13px;text-transform:none;color:#1b1f24;margin-bottom:4px">${esc(g.naam)}</div>
+    <select data-modus="${g.id}" style="text-transform:none;font-size:12px">
+      <option value="alle" ${g.modus === 'alle' ? 'selected' : ''}>Alle tijdsblokken</option>
+      <option value="eigen" ${g.modus === 'eigen' ? 'selected' : ''}>Eigen keuze</option>
+      <option value="volgt" ${g.modus === 'volgt' ? 'selected' : ''}>Zelfde als…</option>
+    </select>
+    ${g.modus === 'volgt' ? `<select data-volgt="${g.id}" style="font-size:12px;text-transform:none;margin-top:3px">${anderen.map((a) => `<option value="${a.id}" ${g.volgt === a.id ? 'selected' : ''}>${esc(a.naam)}</option>`).join('')}</select>` : ''}
+  </th>`;
+}
+function tekenRooster() {
+  $('#rooster').innerHTML = momenten.map((m) => {
+    const telling = doelgroepen.map((g) => m.blokken.filter((b) => effectief(b).includes(g.id)).length);
+    return `<div class="kaart nieuw"><header>${esc(m.naam)} <span>${m.uur}</span></header>
+    <table><thead><tr><th>Tijdsblok</th>${doelgroepen.map(kolomKop).join('')}</tr></thead><tbody>
+    ${m.blokken.map((b) => `<tr><td>${esc(b.naam)} <span class="soort">${b.uur} · ${b.soort}</span></td>
+      ${doelgroepen.map((g) => {
+        const aan = effectief(b).includes(g.id);
+        const vrij = g.modus === 'eigen';
+        return `<td class="c ${vrij ? '' : 'uit'}"><input type="checkbox" data-blok="${b.id}" data-groep="${g.id}" ${aan ? 'checked' : ''} ${vrij ? '' : 'disabled'}
+          title="${vrij ? '' : g.modus === 'alle' ? 'Deze doelgroep krijgt alles' : 'Volgt een andere doelgroep'}"></td>`;
+      }).join('')}</tr>`).join('')}
+    <tr><td class="soort">Moment zichtbaar voor deze doelgroep?</td>${telling.map((n) => `<td class="c soort">${n ? `ja (${n} tijdsblokken)` : '<b style="color:#b4442f">nee, geen tijdsblokken</b>'}</td>`).join('')}</tr>
+    </tbody></table></div>`;
+  }).join('');
+}
+$('#rooster').addEventListener('change', (e) => {
+  const t = e.target;
+  if (t.dataset.modus) {
+    const g = groep(t.dataset.modus); g.modus = t.value;
+    if (g.modus === 'volgt' && !g.volgt) g.volgt = doelgroepen.find((x) => x.id !== g.id).id;
+  } else if (t.dataset.volgt) {
+    groep(t.dataset.volgt).volgt = t.value;
+  } else if (t.dataset.blok) {
+    const b = momenten.flatMap((m) => m.blokken).find((x) => x.id === t.dataset.blok);
+    b.voor = t.checked ? [...new Set([...b.voor, t.dataset.groep])] : b.voor.filter((x) => x !== t.dataset.groep);
+  }
+  $('#bewaard').textContent = 'Niet bewaarde wijzigingen';
+  alles();
+});
+$('#bewaar').onclick = () => { $('#bewaard').textContent = 'Bewaard (mockup: niet echt opgeslagen).'; };
+
+// ---- Doelgroepen ----
+const extraTekst = { nee:'Nee', aantal:'Aantal opgeven', personen:'Personen inschrijven' };
+function tekenDoelgroepen() {
+  $('#dg-rijen').innerHTML = doelgroepen.map((g) => `<tr><td><input type="text" value="${esc(g.naam)}"></td><td><input type="text" placeholder="—"></td>
+    <td class="c"><input type="checkbox" ${g.kiest ? 'checked' : ''}></td><td class="nieuw">${extraTekst[g.extra]}</td>
+    <td><a href="#" data-meer="${g.id}">Meer…</a></td></tr>`).join('');
+}
+let open = null;
+$('#dg-rijen').addEventListener('click', (e) => {
+  const id = e.target.dataset.meer; if (!id) return; e.preventDefault();
+  open = groep(id);
+  $('#dlg-titel').textContent = `Doelgroep ${open.naam}`; $('#dlg-naam').value = open.naam;
+  document.querySelectorAll('input[name=ep]').forEach((r) => r.checked = r.value === open.extra);
+  $('#ep-max').hidden = open.extra === 'nee';
+  dlg.showModal();
+});
+document.querySelectorAll('input[name=ep]').forEach((r) => r.onchange = () => { $('#ep-max').hidden = r.value === 'nee'; });
+$('#dlg-ok').onclick = () => { open.extra = document.querySelector('input[name=ep]:checked').value; dlg.close(); tekenDoelgroepen(); };
+
+// ---- Sessies (gevolg voor puntje 3) ----
+function tekenSessies() {
+  $('#sessies').innerHTML = momenten.map((m) => `<div class="kaart"><header>${esc(m.naam)} <span>${m.uur}</span></header>
+    ${m.blokken.map((b) => {
+      const voor = effectief(b); const meer = voor.length > 1;
+      return `<div style="padding:8px 12px;border-bottom:1px solid #eef0f4"><b>${esc(b.naam)}</b> <span class="soort">${b.uur} · ${b.soort}</span> <span class="nieuw">${pillen(voor)}</span>
+      ${b.sessies.length ? `<table style="margin-top:6px"><thead><tr><th>Naam</th><th>Lokaal</th>${meer ? '<th class="nieuw">Doelgroep</th>' : ''}</tr></thead><tbody>
+        ${b.sessies.map((s) => `<tr><td>${esc(s)}</td><td><select><option>— geen —</option></select></td>${meer ? `<td><select><option>Iedereen van dit tijdsblok</option>${voor.map((i) => `<option>${esc(groep(i).naam)}</option>`).join('')}</select></td>` : ''}</tr>`).join('')}
+      </tbody></table>${meer ? '' : '<div class="soort" style="margin-top:4px">Geen veld Doelgroep per sessie: dit tijdsblok is maar voor één doelgroep.</div>'}` : '<div class="soort">Geen sessies (programma voor iedereen).</div>'}</div>`;
+    }).join('')}</div>`).join('');
+}
+
+// ---- Tabs ----
+function alles() { tekenBouw(); tekenRooster(); tekenDoelgroepen(); tekenSessies(); }
+$('#hoofdtabs').addEventListener('click', (e) => {
+  const t = e.target.closest('button')?.dataset.t; if (!t) return;
+  document.querySelectorAll('#hoofdtabs button').forEach((b) => b.classList.toggle('actief', b.dataset.t === t));
+  ['momenten', 'doelgroepen', 'sessies'].forEach((p) => $('#p-' + p).hidden = p !== t);
+  $('#p-leeg').hidden = ['momenten', 'doelgroepen', 'sessies'].includes(t);
+});
+function kiesSub(s) {
+  document.querySelectorAll('#subtabs button').forEach((b) => b.classList.toggle('actief', b.dataset.s === s));
+  $('#s-tijdsblokken').hidden = s !== 'tijdsblokken'; $('#s-programma').hidden = s !== 'programma';
+}
+$('#subtabs').addEventListener('click', (e) => { const s = e.target.closest('button')?.dataset.s; if (s) kiesSub(s); });
+document.addEventListener('click', (e) => { if (e.target.dataset.ga) { e.preventDefault(); kiesSub(e.target.dataset.ga); } });
+alles();
+</script>
+</body>
+</html>

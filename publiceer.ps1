@@ -12,6 +12,7 @@
 # 30 op Workers Paid). Met --backup (of -Backup) maakt het daarnaast een volledige export naar een .sql-bestand:
 #     .\Publiceer-FMG.ps1 --backup
 # Beide komen in %USERPROFILE%\Backups\Inschrijvingsplatform\<naam>, buiten OneDrive en buiten git.
+# Alles wat in de terminal verschijnt, komt ook in een logboek in ...\<naam>\logs (zie logboek.ps1).
 #
 # Opmerking: dit bestand bevat bewust geen accenten, zodat het in elke PowerShell werkt.
 
@@ -63,6 +64,12 @@ function Aangemeld-Email {
 }
 
 $Naam = $Naam.ToLower()
+
+# Alles wat hieronder in de terminal verschijnt, komt ook in een logboek (zie logboek.ps1).
+. (Join-Path $PSScriptRoot 'logboek.ps1')
+$PublicatieLog = Start-Logboek $Naam 'publiceer'
+try {
+
 Toon-Kop "Publiceren: $($Naam.ToUpper())"
 
 # 1. Code: op main, alles gecommit.
@@ -165,7 +172,7 @@ Toon-Ok 'Databank is bij.'
 # 5. Pushen (voor FMG start dit de build van de frontend).
 if ($voor -gt 0) {
     Toon-Kop 'Pushen naar GitHub'
-    & git.exe push origin main
+    Voer-Met-Log 'git push origin main'
     if ($LASTEXITCODE -ne 0) { Stop-Hier 'Push mislukt.' }
     Toon-Ok 'Gepusht.'
     if ($Naam -eq 'fmg') { Toon-Let-Op 'De frontend van FMG wordt nu door Cloudflare gebouwd (enkele minuten).' }
@@ -175,3 +182,9 @@ elseif ($Naam -eq 'fmg') {
 }
 
 Toon-Ok "$($Naam.ToUpper()) is gepubliceerd: commit $($Commit[0]) van $($Commit[1]), online gezet op $(Get-Date -Format 'dd/MM/yyyy HH:mm')."
+
+}
+finally {
+    # Ook na een fout of een "nee" (exit): het logboek afsluiten en de uitvoer van wrangler eraan toevoegen.
+    Stop-Logboek $PublicatieLog
+}
