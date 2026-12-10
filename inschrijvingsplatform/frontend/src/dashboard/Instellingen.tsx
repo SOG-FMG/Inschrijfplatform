@@ -14,7 +14,7 @@ import { type Gemeen, type Opties, type Rij, type Schema, useWijzigingen } from 
 import { rapportUrl } from './Rapporten';
 import { download } from './excel';
 import { csvBlob, lijstCsv, overzichtCsv, overzichtXlsx, programmaUit } from './programmaExport';
-import { datum, Link, Melding, STATUSNAAM } from './ui';
+import { datum, Link, Melding, STATUSNAAM, Venster } from './ui';
 
 /**
  * Instellingen van één evenement (/dashboard/evenementen/<id>), in tabbladen.
@@ -111,27 +111,44 @@ const SOORT_KOLOMMEN: Kolom[] = [
 
 /** Het programma exporteren: als opgemaakt overzicht (Excel of CSV) of als platte lijst (CSV). */
 const EXPORTS = [
-  { id: 'overzicht-xlsx', label: 'Overzicht (Excel)' },
-  { id: 'overzicht-csv', label: 'Overzicht (CSV)' },
-  { id: 'lijst-csv', label: 'Lijst per sessie (CSV)' },
+  { id: 'overzicht-xlsx', label: 'Overzicht (Excel)', uitleg: 'Per dag naast elkaar, per doelgroep een blok, met kleuren en randen. Klaar om af te drukken.' },
+  { id: 'overzicht-csv', label: 'Overzicht (CSV)', uitleg: 'Dezelfde indeling, zonder opmaak.' },
+  { id: 'lijst-csv', label: 'Lijst per sessie (CSV)', uitleg: 'Eén rij per sessie: om te filteren en te sorteren in Excel.' },
 ] as const;
+type ExportSoort = (typeof EXPORTS)[number]['id'];
 
 function ProgrammaExport({ data }: { data: Rij }) {
-  const [soort, setSoort] = useState<(typeof EXPORTS)[number]['id']>('overzicht-xlsx');
+  const [open, setOpen] = useState(false);
+  const [soort, setSoort] = useState<ExportSoort>('overzicht-xlsx');
   const exporteer = () => {
     const p = programmaUit(data);
     const naam = `${p.slug} – programma`.replace(/[\\/:*?"<>|]/g, '-');
     if (soort === 'overzicht-xlsx') download(overzichtXlsx(p), `${naam} overzicht.xlsx`);
     else if (soort === 'overzicht-csv') download(csvBlob(overzichtCsv(p)), `${naam} overzicht.csv`);
     else download(csvBlob(lijstCsv(p)), `${naam} lijst.csv`);
+    setOpen(false);
   };
   return (
-    <span className="d-inline">
-      <select value={soort} aria-label="Soort export" onChange={(e) => setSoort(e.target.value as typeof soort)}>
-        {EXPORTS.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
-      </select>
-      <button type="button" className="d-knop d-knop--secundair" onClick={exporteer}>Programma exporteren</button>
-    </span>
+    <>
+      <button type="button" className="d-knop d-knop--secundair" onClick={() => setOpen(true)}>Programma exporteren…</button>
+      {open && (
+        <Venster titel="Programma exporteren" onSluit={() => setOpen(false)}>
+          <fieldset className="d-veld">
+            <legend>Kies de vorm</legend>
+            {EXPORTS.map((x) => (
+              <label key={x.id} className="d-keuze">
+                <input type="radio" name="programma-export" value={x.id} checked={soort === x.id} onChange={() => setSoort(x.id)} />
+                <span><strong>{x.label}</strong><br /><span className="d-klein">{x.uitleg}</span></span>
+              </label>
+            ))}
+          </fieldset>
+          <div className="d-werkbalk">
+            <button type="button" className="d-knop" onClick={exporteer}>Downloaden</button>
+            <button type="button" className="d-knop d-knop--secundair" onClick={() => setOpen(false)}>Annuleren</button>
+          </div>
+        </Venster>
+      )}
+    </>
   );
 }
 
