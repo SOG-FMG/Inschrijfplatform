@@ -120,6 +120,11 @@ function Deploy($naam) {
         $env:VITE_API_URL = '/'
         Voer-Uit $Frontend 'npx tsc --noEmit -p .'
         Voer-Uit $Frontend "npx vite build --mode $naam"
+        # Wrangler onthoudt het account per projectmap (node_modules\.cache\wrangler). Na een wissel van account bleef die
+        # van de frontend op het vorige account staan (Authentication error 10000); een cache is veilig te wissen.
+        foreach ($cache in @((Join-Path $Frontend 'node_modules\.cache\wrangler\wrangler-account.json'), (Join-Path $PSScriptRoot 'node_modules\.cache\wrangler\wrangler-account.json'))) {
+            Remove-Item -LiteralPath $cache -Force -ErrorAction SilentlyContinue
+        }
         Voer-Uit $Frontend "npx wrangler deploy$vlag"
     }
     Toon-Ok "$naam is bijgewerkt."

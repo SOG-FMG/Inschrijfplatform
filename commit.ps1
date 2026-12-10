@@ -52,8 +52,9 @@ function Git-Uit {
 function Voer-Controle-Uit($naam, $map, $commando) {
     Write-Host ''
     Write-Host "-> $naam" -ForegroundColor Cyan
-    if (-not (Test-Path -LiteralPath (Join-Path $PSScriptRoot "$map\node_modules"))) {
-        Toon-Let-Op "In $map ontbreekt node_modules. Voer eerst uit: cd $map ; npm install"
+    # Eén npm-workspace: alle pakketten staan in node_modules in de hoofdmap (zie package.json daar).
+    if (-not (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'node_modules'))) {
+        Toon-Let-Op "node_modules ontbreekt. Voer eerst in de hoofdmap uit: npm install"
         return $false
     }
     Push-Location -LiteralPath (Join-Path $PSScriptRoot $map)

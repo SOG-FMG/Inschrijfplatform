@@ -33,6 +33,8 @@ export interface EtiketInstellingen {
   regels: EtiketRegel[];
   /** QR-code voor de check-in rechts op het etiket (grootte in mm), of geen. Sessiegevers scannen ze in de klas. */
   qr?: { mm: number } | null;
+  /** Kleur van de sessie vóór de regels van elk lesje: een balkje of een bolletje (grootte in mm), of geen. */
+  kleur?: { vorm: 'balk' | 'bol'; mm: number } | null;
 }
 
 export async function etiketten(env: Env, g: Gebruiker, evenementId: string, ip: string | null) {
@@ -58,7 +60,7 @@ export async function etiketten(env: Env, g: Gebruiker, evenementId: string, ip:
        where dn.evenement_id = ? and dn.status = 'actief'`,
     ).bind(evenementId),
     db.prepare(
-      `select i.deelnemer_id, i.dagdeel_id, s.titel, s.locatie_id, t.naam as moment, t.start_uur, t.eind_uur
+      `select i.deelnemer_id, i.dagdeel_id, s.titel, s.kleur, s.locatie_id, t.naam as moment, t.start_uur, t.eind_uur
        from inschrijvingen i join dagdelen dd on dd.dagdeel_id = i.dagdeel_id join evenement_dagen d on d.dag_id = dd.dag_id
        left join sessies s on s.sessie_id = i.sessie_id left join tijdsblokken t on t.tijdsblok_id = i.tijdsblok_id
        where i.evenement_id = ? and i.status = 'bevestigd'
@@ -97,7 +99,7 @@ export async function etiketten(env: Env, g: Gebruiker, evenementId: string, ip:
           dagdelen: [...new Set(rijen.map((i) => i.dagdeel_id as string))],
           lesjes: rijen
             .filter((i) => i.titel != null)
-            .map((i) => ({ titel: i.titel, locatieId: i.locatie_id, dagdeelId: i.dagdeel_id, moment: i.moment, startUur: i.start_uur, eindUur: i.eind_uur })),
+            .map((i) => ({ titel: i.titel, kleur: i.kleur ?? null, locatieId: i.locatie_id, dagdeelId: i.dagdeel_id, moment: i.moment, startUur: i.start_uur, eindUur: i.eind_uur })),
         };
       }),
   );
@@ -125,6 +127,11 @@ function valideer(x: any): EtiketInstellingen {
     if (!Number.isInteger(v)) throw fout(`${wat}: geef een geheel getal.`);
     return getal(v, min, max, wat);
   };
+  const kleurInstelling = (k: any): NonNullable<EtiketInstellingen['kleur']> => {
+    if (k?.vorm === 'balk') return { vorm: 'balk', mm: getal(k.mm, 0.5, 10, 'Breedte balkje') };
+    if (k?.vorm === 'bol') return { vorm: 'bol', mm: getal(k.mm, 1, 10, 'Grootte bolletje') };
+    throw fout('Kies een balkje of een bolletje voor de kleur.');
+  };
   if (!x || typeof x !== 'object' || !Array.isArray(x.regels)) throw fout('Ongeldige instellingen.');
   if (x.regels.length > 20) throw fout('Hoogstens 20 regels.');
   const r: EtiketInstellingen = {
@@ -144,6 +151,7 @@ function valideer(x: any): EtiketInstellingen {
       return { tekst: rg.tekst, pt: getal(rg.pt, 4, 72, 'Lettergrootte'), vet: rg.vet === true, passend: rg.passend === true, perLesje: rg.perLesje === true };
     }),
     qr: x.qr ? { mm: getal(x.qr.mm, 8, 40, 'Grootte QR-code') } : null,
+    kleur: x.kleur ? kleurInstelling(x.kleur) : null,
   };
   const breedte = r.blad.breedte - r.marge.links - r.marge.rechts - (r.kolommen - 1) * r.tussen.horizontaal;
   const hoogte = r.blad.hoogte - r.marge.boven - r.marge.onder - (r.rijen - 1) * r.tussen.verticaal;

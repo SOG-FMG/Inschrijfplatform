@@ -203,7 +203,7 @@ export const SCHEMA: Record<Soort, Definitie> = {
         opties: opties(['tonen', 'Tonen als volzet'], ['verbergen', 'Verbergen']) },
       { naam: 'uniek_per_deelnemer', label: 'Maar één keer te kiezen', type: 'jaNee', standaard: true, hulp: 'Aan = dezelfde sessie (zelfde code) kan een deelnemer niet in twee tijdsblokken kiezen.' },
       { naam: 'beschrijving', label: 'Beschrijving', type: 'lang' },
-      { naam: 'kleur', label: 'Kleur', type: 'kleur' },
+      { naam: 'kleur', label: 'Kleur', type: 'kleur', hulp: 'Randje bij de keuze op het formulier. Ook als balkje of bolletje op het etiket (in te stellen bij Etiketten).' },
       volgorde,
       { naam: 'opmerkingen', label: 'Interne opmerkingen', type: 'lang' },
     ],

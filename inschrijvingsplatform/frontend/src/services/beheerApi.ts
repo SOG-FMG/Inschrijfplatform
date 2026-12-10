@@ -569,10 +569,14 @@ export interface EtiketInstellingen {
   regels: EtiketRegel[];
   /** QR-code voor de check-in rechts op het etiket (grootte in mm); null of ontbrekend = geen. */
   qr?: { mm: number } | null;
+  /** Kleur van de sessie vóór de regels van elk lesje: balkje of bolletje (grootte in mm); null of ontbrekend = geen. */
+  kleur?: { vorm: 'balk' | 'bol'; mm: number } | null;
 }
 
 export interface EtiketLesje {
   titel: string;
+  /** Kleur van de sessie (#rrggbb), of null. */
+  kleur: string | null;
   locatieId: string | null;
   dagdeelId: string;
   moment: string;

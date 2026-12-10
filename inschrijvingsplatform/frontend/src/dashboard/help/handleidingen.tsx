@@ -538,6 +538,7 @@ export const HANDLEIDINGEN: Handleiding[] = [
             <ol>
               <li>Kies het blad (standaard 3 × 8 op A4), de marges en de ruimte tussen de etiketten.</li>
               <li>Stel bij <em>Inhoud</em> de regels van het etiket samen (vet, op één lijn, één regel per lesje, volgorde met ↑ ↓), en eventueel de verdieping per lokaal en de QR-code voor de check-in.</li>
+              <li>Met <em>Kleur van de sessie</em> komt vóór elk lesje een balkje of bolletje in de kleur van die sessie. De kleur geef je per sessie bij Instellingen › Sessies.</li>
               <li>Kies het dagdeel en de sortering, en klik <strong>Afdrukken</strong>.</li>
             </ol>
             <p>Met <em>Opmaak bewaren</em> wordt de opmaak voor het evenement onthouden.</p>

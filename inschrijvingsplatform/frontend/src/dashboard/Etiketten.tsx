@@ -59,7 +59,23 @@ const vul = (tekst: string, w: Record<string, string>) => tekst.replace(/\{(\w+)
 interface Regel {
   tekst: string;
   r: EtiketRegel;
+  /** Enkel bij regels "per lesje": één nummer per herhaling (de regels van hetzelfde lesje horen samen), en de kleur van de sessie. */
+  blok?: number;
+  kleur?: string | null;
 }
+
+/** Opeenvolgende regels van hetzelfde lesje samen, zodat het balkje of bolletje vóór het hele lesje staat. */
+function blokkenVan(regels: Regel[]) {
+  const uit: { blok?: number; kleur?: string | null; regels: Regel[] }[] = [];
+  for (const x of regels) {
+    const laatste = uit[uit.length - 1];
+    if (x.blok !== undefined && laatste?.blok === x.blok) laatste.regels.push(x);
+    else uit.push({ blok: x.blok, kleur: x.kleur, regels: [x] });
+  }
+  return uit;
+}
+
+const STANDAARD_KLEUR = { balk: 1.5, bol: 3 } as const;
 
 /** De regels van één etiket, met de groepen "per lesje" herhaald. */
 function regelsVan(d: EtiketDeelnemer, lesjes: EtiketDeelnemer['lesjes'], regels: EtiketRegel[], lokalen: Map<string, EtiketLokaal>, evenement: string): Regel[] {
@@ -67,6 +83,7 @@ function regelsVan(d: EtiketDeelnemer, lesjes: EtiketDeelnemer['lesjes'], regels
     voornaam: d.voornaam, achternaam: d.naam, naam: d.naam, school: d.school, leerjaar: d.leerjaar, doelgroep: d.doelgroep, evenement,
   };
   const uit: Regel[] = [];
+  let blok = 0;
   for (let i = 0; i < regels.length; ) {
     if (!regels[i].perLesje) {
       uit.push({ tekst: vul(regels[i].tekst, basis), r: regels[i] });
@@ -82,7 +99,8 @@ function regelsVan(d: EtiketDeelnemer, lesjes: EtiketDeelnemer['lesjes'], regels
         ...basis, nr: String(n + 1), lesje: l.titel, lokaal: lok ? lok.lokaal || lok.naam : '', verdieping: lok?.verdieping ?? '',
         gebouw: lok?.gebouw ?? '', moment: l.moment ?? '', uur: l.startUur ? `${l.startUur} – ${l.eindUur}` : '',
       };
-      for (const r of groep) uit.push({ tekst: vul(r.tekst, w), r });
+      blok++;
+      for (const r of groep) uit.push({ tekst: vul(r.tekst, w), r, blok, kleur: l.kleur });
     });
     i = j;
   }
@@ -213,6 +231,8 @@ export function Etiketten({ evenementId }: { evenementId: string }) {
     </label>
   );
 
+  const geenKleur = !!inst.kleur && !data.deelnemers.some((d) => d.lesjes.some((l) => l.kleur));
+  const geenLesjesRegel = !!inst.kleur && !inst.regels.some((r) => r.perLesje);
   const zonderVerdieping = inst.regels.some((r) => r.tekst.includes('{verdieping}')) ? lokalen.filter((l) => !l.verdieping).length : 0;
 
   return (
@@ -308,6 +328,32 @@ export function Etiketten({ evenementId }: { evenementId: string }) {
               </label>
               {inst.qr && nummer(inst.qr.mm, (n) => zet({ qr: { mm: Math.min(40, Math.max(8, n)) } }), 'Grootte (mm)', 1)}
             </div>
+            <div className="d-inline">
+              <label className="e-getal e-getal--inline">
+                <span>Kleur van de sessie</span>
+                <select
+                  value={inst.kleur?.vorm ?? 'geen'}
+                  disabled={!data.kanSchrijven}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    zet({ kleur: v === 'balk' || v === 'bol' ? { vorm: v, mm: STANDAARD_KLEUR[v] } : null });
+                  }}
+                >
+                  <option value="geen">Niet afdrukken</option>
+                  <option value="balk">Balkje vóór elk lesje</option>
+                  <option value="bol">Bolletje vóór elk lesje</option>
+                </select>
+              </label>
+              {inst.kleur &&
+                nummer(
+                  inst.kleur.mm,
+                  (n) => zet({ kleur: { vorm: inst.kleur!.vorm, mm: Math.min(10, Math.max(inst.kleur!.vorm === 'balk' ? 0.5 : 1, n)) } }),
+                  inst.kleur.vorm === 'balk' ? 'Breedte (mm)' : 'Grootte (mm)',
+                )}
+            </div>
+            {inst.kleur && (
+              <p className="d-hulp">De kleur stel je per sessie in (Instellingen › Sessies). Alleen bij regels met “Per lesje”; een lesje zonder kleur schuift even ver in.</p>
+            )}
           </section>
 
           {lokalen.length > 0 && (
@@ -370,7 +416,9 @@ export function Etiketten({ evenementId }: { evenementId: string }) {
           {etiketten.length} etiket(ten) op {bladen.length} blad(en). Druk af op ware grootte (100 %, niet “aanpassen aan pagina”) en zonder kop- en voetteksten.
         </p>
         {teVol > 0 && <Melding soort="let-op">{teVol} etiket(ten) zijn te vol: de onderste regels vallen weg. Verklein de letters of de witruimte.</Melding>}
-        {zonderVerdieping > 0 && <Melding soort="let-op">{zonderVerdieping} lokaal/lokalen hebben nog geen verdieping.</Melding>}
+        {geenKleur && <Melding soort="let-op">Nog geen enkele gekozen sessie heeft een kleur. Stel ze in bij Instellingen › Sessies.</Melding>}
+        {geenLesjesRegel && <Melding soort="let-op">De kleur staat vóór de regels met “Per lesje”, maar er is geen enkele zo’n regel.</Melding>}
+        {zonderVerdieping > 0 &&<Melding soort="let-op">{zonderVerdieping} lokaal/lokalen hebben nog geen verdieping.</Melding>}
         {!etiketten.length && <Melding>Geen deelnemers voor deze keuze.</Melding>}
       </div>
 
@@ -396,16 +444,34 @@ export function Etiketten({ evenementId }: { evenementId: string }) {
                     <Qr tekst={etiket.checkin} label="QR-code voor de check-in" className="e-qr"
                       style={{ top: mm(inst.binnen), right: mm(inst.binnen), width: mm(inst.qr.mm), height: mm(inst.qr.mm) }} />
                   )}
-                  {etiket.regels.map((x, n) => (
-                    <div
-                      key={n}
-                      className={x.r.passend ? 'e-regel e-regel--passend' : 'e-regel'}
-                      data-pt={x.r.pt}
-                      style={{ fontSize: `${x.r.pt}pt`, fontWeight: x.r.vet ? 700 : 400 }}
-                    >
-                      {x.tekst || ' '}
-                    </div>
-                  ))}
+                  {blokkenVan(etiket.regels).map((b, n) => {
+                    const regels = b.regels.map((x, m) => (
+                      <div
+                        key={m}
+                        className={x.r.passend ? 'e-regel e-regel--passend' : 'e-regel'}
+                        data-pt={x.r.pt}
+                        style={{ fontSize: `${x.r.pt}pt`, fontWeight: x.r.vet ? 700 : 400 }}
+                      >
+                        {x.tekst || ' '}
+                      </div>
+                    ));
+                    if (b.blok === undefined || !inst.kleur) return <div key={n}>{regels}</div>;
+                    const kleur = b.kleur ?? 'transparent';
+                    const k = inst.kleur;
+                    if (k.vorm === 'balk') {
+                      // Een rand, geen achtergrond: randen worden ook afgedrukt zonder "Achtergrondafbeeldingen".
+                      return <div key={n} className="e-lesje" style={{ borderLeft: `${mm(k.mm)} solid ${kleur}`, paddingLeft: '1mm' }}>{regels}</div>;
+                    }
+                    // Bolletje midden op de eerste regel van het lesje (lijnhoogte 1,2; 1 pt = 0,3528 mm).
+                    const eerste = b.regels[0].r.pt * 1.2 * 0.3528;
+                    return (
+                      <div key={n} className="e-lesje" style={{ paddingLeft: mm(k.mm + 1) }}>
+                        <span className="e-bol" aria-hidden="true"
+                          style={{ top: mm(Math.max(0, (eerste - k.mm) / 2)), borderWidth: mm(k.mm / 2), borderColor: kleur }} />
+                        {regels}
+                      </div>
+                    );
+                  })}
                 </div>
               ),
             )}

@@ -525,6 +525,12 @@
 .e-qr { position: absolute; background: #fff; }
 .e-qr svg { display: block; width: 100%; height: 100%; }
 
+/* Kleur van de sessie vóór elk lesje op een etiket (Etiketten.tsx). Getekend met randen, niet met een
+   achtergrond: randen komen ook op papier als "Achtergrondafbeeldingen" in het afdrukvenster uit staat. */
+.e-lesje { position: relative; box-sizing: border-box; }
+.e-bol { position: absolute; left: 0; width: 0; height: 0; border-style: solid; border-radius: 50%; }
+@media print { .e-lesje, .e-bol { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+
 /* ---------- Historiek: importeren en overzicht per evenement ---------- */
 .h-tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 2px solid var(--d-rand); margin-bottom: 14px; }
 .h-tabs button { font: inherit; background: none; border: 0; border-bottom: 3px solid transparent; margin-bottom: -2px; padding: 6px 12px; cursor: pointer; color: var(--d-zacht); }

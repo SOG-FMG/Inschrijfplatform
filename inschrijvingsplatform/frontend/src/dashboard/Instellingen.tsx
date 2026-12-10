@@ -12,6 +12,8 @@ import { Tijdsblokken } from './instellingen/Tijdsblokken';
 import { Tabel, type Kolom } from './instellingen/Tabel';
 import { type Gemeen, type Opties, type Rij, type Schema, useWijzigingen } from './instellingen/velden';
 import { rapportUrl } from './Rapporten';
+import { download } from './excel';
+import { csvBlob, lijstCsv, overzichtCsv, overzichtXlsx, programmaUit } from './programmaExport';
 import { datum, Link, Melding, STATUSNAAM } from './ui';
 
 /**
@@ -106,6 +108,32 @@ const SOORT_KOLOMMEN: Kolom[] = [
   { veld: 'beschrijving', breedte: '50%' },
   { kop: 'Gebruikt', getal: true, breedte: '8em', cel: (r) => <>{r.gebruik} sessie(s)</> },
 ];
+
+/** Het programma exporteren: als opgemaakt overzicht (Excel of CSV) of als platte lijst (CSV). */
+const EXPORTS = [
+  { id: 'overzicht-xlsx', label: 'Overzicht (Excel)' },
+  { id: 'overzicht-csv', label: 'Overzicht (CSV)' },
+  { id: 'lijst-csv', label: 'Lijst per sessie (CSV)' },
+] as const;
+
+function ProgrammaExport({ data }: { data: Rij }) {
+  const [soort, setSoort] = useState<(typeof EXPORTS)[number]['id']>('overzicht-xlsx');
+  const exporteer = () => {
+    const p = programmaUit(data);
+    const naam = `${p.slug} – programma`.replace(/[\\/:*?"<>|]/g, '-');
+    if (soort === 'overzicht-xlsx') download(overzichtXlsx(p), `${naam} overzicht.xlsx`);
+    else if (soort === 'overzicht-csv') download(csvBlob(overzichtCsv(p)), `${naam} overzicht.csv`);
+    else download(csvBlob(lijstCsv(p)), `${naam} lijst.csv`);
+  };
+  return (
+    <span className="d-inline">
+      <select value={soort} aria-label="Soort export" onChange={(e) => setSoort(e.target.value as typeof soort)}>
+        {EXPORTS.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
+      </select>
+      <button type="button" className="d-knop d-knop--secundair" onClick={exporteer}>Programma exporteren</button>
+    </span>
+  );
+}
 
 const beginTab = (): Tab => {
   const h = location.hash.replace('#', '');
@@ -207,6 +235,7 @@ export function Instellingen({ evenementId, naVerandering }: { evenementId: stri
           <Link href={rapportUrl(evenementId)} className="d-knop">Rapporten</Link>
           <Link href={etiketUrl(evenementId)} className="d-knop d-knop--secundair">Etiketten</Link>
           <a className="d-knop d-knop--secundair" href={`/${ev.slug}`} target="_blank" rel="noreferrer">Formulier bekijken ↗</a>
+          <ProgrammaExport data={data} />
         </span>
       </header>
 

@@ -70,9 +70,11 @@ Kwijt je `ENCRYPTION_KEY`, dan zijn alle versleutelde gegevens definitief onlees
 
 ## Snel proberen (demomodus, zonder backend)
 
+Eén npm-workspace: `npm install` één keer in de hoofdmap van de repository installeert backend en frontend samen.
+
 ```bash
-cd frontend
-npm install
+npm install        # in de hoofdmap van de repository
+cd inschrijvingsplatform/frontend
 npm run dev        # http://localhost:5173
 ```
 
@@ -118,8 +120,7 @@ Met `MELDINGEN_MAIL` krijgt een mailbox een seintje bij elke nieuwe melding (zon
 Vereisten: Node 20+.
 
 ```bash
-cd backend
-npm install
+cd backend                          # npm install gebeurde al in de hoofdmap
 cp .dev.vars.example .dev.vars      # bevat een lokale testsleutel
 npm run db:lokaal                   # D1-migraties + seed in .wrangler/
 npm run dev                         # http://localhost:8787

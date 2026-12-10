@@ -353,7 +353,14 @@ describe('beheer', () => {
       blad: { breedte: 210, hoogte: 297 }, kolommen: 3, rijen: 8, marge: { boven: 0, onder: 0, links: 0, rechts: 0 },
       tussen: { horizontaal: 0, verticaal: 0 }, binnen: 3, regels: [{ tekst: '{voornaam} {achternaam}', pt: 20, vet: false, passend: true, perLesje: false }],
       qr: { mm: 14 },
+      kleur: { vorm: 'balk', mm: 1.5 },
     };
+    expect(d.lesjes[0]).toHaveProperty('kleur'); // kleur van de sessie, voor het balkje of bolletje
+    expect((await api('PATCH', `${pad}/instellingen`, { instellingen: opmaak })).data.instellingen).toEqual(opmaak);
+    expect((await api('PATCH', `${pad}/instellingen`, { instellingen: { ...opmaak, kleur: { vorm: 'bol', mm: 3 } } })).data.instellingen.kleur).toEqual({ vorm: 'bol', mm: 3 });
+    expect((await api('PATCH', `${pad}/instellingen`, { instellingen: { ...opmaak, kleur: null } })).data.instellingen.kleur).toBeNull();
+    expect((await api('PATCH', `${pad}/instellingen`, { instellingen: { ...opmaak, kleur: { vorm: 'ster', mm: 3 } } })).status).toBe(400);
+    expect((await api('PATCH', `${pad}/instellingen`, { instellingen: { ...opmaak, kleur: { vorm: 'bol', mm: 50 } } })).status).toBe(400);
     expect((await api('PATCH', `${pad}/instellingen`, { instellingen: opmaak })).data.instellingen).toEqual(opmaak);
     expect((await api('PATCH', `${pad}/instellingen`, { instellingen: { ...opmaak, kolommen: 0 } })).status).toBe(400);
     expect((await api('PATCH', `${pad}/instellingen`, { instellingen: { ...opmaak, marge: { ...opmaak.marge, links: 100, rechts: 100 } } })).status).toBe(400);
