@@ -1,5 +1,5 @@
 import type { Dagdeel, Sessie, Tijdsblok } from '../types';
-import { plaatsenTekst } from './MomentKiezer';
+import { plaatsenTekst, voorDoelgroep } from './MomentKiezer';
 
 /** Sessies die een deelnemer met deze doelgroep mag zien. */
 export const sessiesVoor = (tb: Tijdsblok, doelgroepId: string) =>
@@ -42,7 +42,7 @@ export function SessieKiezer({ dagNaam, dagdeel, doelgroepId, sessiekeuze, keuze
         {dagNaam} – {dagdeel.naam} <span className="programma__uur">{dagdeel.startUur} – {dagdeel.eindUur}</span>
       </h3>
       <ol className="tijdlijn">
-        {dagdeel.tijdsblokken.map((tb) => {
+        {dagdeel.tijdsblokken.filter((tb) => voorDoelgroep(tb.doelgroepen, doelgroepId)).map((tb) => {
           if (tb.type === 'programma' || !sessiekeuze) {
             return (
               <li key={tb.id} className="tijdlijn__item tijdlijn__item--vast">
