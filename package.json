@@ -6,8 +6,8 @@
     "inschrijvingsplatform/frontend"
   ],
   "allowScripts": {
-    "workerd@1.20260930.2": true,
-    "esbuild@0.28.1": true,
+    "workerd@1.20261208.1": true,
+    "esbuild@0.28.2": true,
     "esbuild@0.24.2": true,
     "esbuild@0.25.12": true
   }
